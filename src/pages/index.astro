@@ -1,16 +1,156 @@
 ---
+import BaseLayout from "../layouts/BaseLayout.astro";
+
+const grades = [
+  {
+    name: "Kindergarten",
+    ages: "Ages 5–6",
+    slug: "kindergarten",
+    summary: "Phonics, counting to 100, daily duas, and foundational Islamic manners.",
+    badge: "bg-emerald-100 text-emerald-800",
+  },
+  {
+    name: "1st Grade",
+    ages: "Ages 6–7",
+    slug: "grade-1",
+    summary: "Early reading fluency, addition & subtraction, nature science, and Seerah stories.",
+    badge: "bg-teal-100 text-teal-800",
+  },
+  {
+    name: "2nd Grade",
+    ages: "Ages 7–8",
+    slug: "grade-2",
+    summary: "Reading comprehension, place value, habitats, and learning the five pillars.",
+    badge: "bg-amber-100 text-amber-800",
+  },
+  {
+    name: "3rd Grade",
+    ages: "Ages 8–9",
+    slug: "grade-3",
+    summary: "Multiplication & division, paragraph writing, earth science, and Prophet stories.",
+    badge: "bg-sky-100 text-sky-800",
+  },
+  {
+    name: "4th Grade",
+    ages: "Ages 9–10",
+    slug: "grade-4",
+    summary: "Fractions, multi-paragraph essays, energy & matter, and Islamic history.",
+    badge: "bg-indigo-100 text-indigo-800",
+  },
+  {
+    name: "5th Grade",
+    ages: "Ages 10–11",
+    slug: "grade-5",
+    summary: "Decimals, research writing, ecosystems, and building independent study habits.",
+    badge: "bg-rose-100 text-rose-800",
+  },
+];
+
+const subjects = [
+  {
+    name: "Islamic Studies & Quran",
+    description: "Short daily lessons covering Aqeedah, Seerah, duas, manners, and Quran reflection.",
+    icon: "🕌",
+  },
+  {
+    name: "Math",
+    description: "Clear, mastery-based lessons with hands-on examples and practice problems.",
+    icon: "➕",
+  },
+  {
+    name: "Reading & Language Arts",
+    description: "Phonics, vocabulary, reading comprehension, and structured writing.",
+    icon: "📖",
+  },
+  {
+    name: "Science",
+    description: "Curiosity-driven lessons exploring Allah's creation through simple home experiments.",
+    icon: "🔬",
+  },
+];
 ---
 
-<html lang="en">
-	<head>
-		<meta charset="utf-8" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<link rel="icon" href="/favicon.ico" />
-		<meta name="viewport" content="width=device-width" />
-		<meta name="generator" content={Astro.generator} />
-		<title>Astro</title>
-	</head>
-	<body>
-		<h1>Astro</h1>
-	</body>
-</html>
+<BaseLayout title="Home">
+  <!-- Hero Section -->
+  <section class="bg-gradient-to-b from-emerald-900 to-emerald-800 text-white">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-20 sm:py-24 text-center">
+      <span class="inline-block px-3.5 py-1 rounded-full bg-emerald-700/70 border border-emerald-500/40 text-emerald-100 text-xs font-semibold uppercase tracking-wider mb-6">
+        Free K–5 Curriculum
+      </span>
+      <h1 class="text-4xl sm:text-5xl font-extrabold tracking-tight max-w-3xl mx-auto leading-tight">
+        Simple, Structured Homeschooling Rooted in Faith
+      </h1>
+      <p class="mt-5 text-lg text-emerald-100 max-w-2xl mx-auto">
+        Open-and-go daily lessons for Kindergarten through 5th Grade—combining core academics with Islamic Studies in one clean place.
+      </p>
+      <div class="mt-8 flex flex-wrap justify-center gap-4">
+        <a
+          href="#grades"
+          class="px-6 py-3 rounded-lg bg-amber-400 text-stone-900 font-semibold hover:bg-amber-300 transition shadow-sm"
+        >
+          Choose a Grade
+        </a>
+        <a
+          href="#subjects"
+          class="px-6 py-3 rounded-lg bg-emerald-700/80 text-white font-semibold border border-emerald-500/40 hover:bg-emerald-700 transition"
+        >
+          Browse Subjects
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Grade Levels Grid -->
+  <section id="grades" class="max-w-6xl mx-auto px-4 sm:px-6 pt-16">
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-8">
+      <div>
+        <h2 class="text-2xl sm:text-3xl font-bold text-stone-900">Browse by Grade</h2>
+        <p class="text-stone-600 mt-1">Select your child's grade level to view units and daily lessons.</p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+      {grades.map((grade) => (
+        <a
+          href={`/grades/${grade.slug}`}
+          class="group bg-white rounded-2xl p-6 border border-stone-200 shadow-sm hover:shadow-md hover:border-emerald-400 transition flex flex-col justify-between"
+        >
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-xl font-bold text-stone-900 group-hover:text-emerald-700 transition">
+                {grade.name}
+              </h3>
+              <span class={`text-xs font-semibold px-2.5 py-1 rounded-full ${grade.badge}`}>
+                {grade.ages}
+              </span>
+            </div>
+            <p class="text-sm text-stone-600 leading-relaxed">{grade.summary}</p>
+          </div>
+          <div class="mt-5 text-sm font-semibold text-emerald-700 flex items-center gap-1">
+            View curriculum
+            <span class="group-hover:translate-x-1 transition-transform">→</span>
+          </div>
+        </a>
+      ))}
+    </div>
+  </section>
+
+  <!-- Core Subjects Grid -->
+  <section id="subjects" class="max-w-6xl mx-auto px-4 sm:px-6 pt-20">
+    <div class="mb-8">
+      <h2 class="text-2xl sm:text-3xl font-bold text-stone-900">Core Subjects</h2>
+      <p class="text-stone-600 mt-1">Balanced daily learning across four foundational pillars.</p>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+      {subjects.map((subject) => (
+        <div class="bg-white rounded-2xl p-6 border border-stone-200 shadow-sm">
+          <div class="text-3xl mb-3">{subject.icon}</div>
+          <h3 class="text-lg font-bold text-stone-900">{subject.name}</h3>
+          <p class="text-sm text-stone-600 mt-2 leading-relaxed">{subject.description}</p>
+        </div>
+      ))}
+    </div>
+  </section>
+</BaseLayout>
+
