@@ -1,0 +1,200 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { GRADES, gradeLabel, inputClass, readChildForm, type Child } from "../lib/family";
+
+export const prerender = false;
+
+const { supabase, user } = Astro.locals;
+if (!user) return Astro.redirect("/login?next=/profile");
+
+const ROLES = [
+  { value: "parent", label: "Parent" },
+  { value: "teacher", label: "Teacher / Co-op leader" },
+];
+
+type Profile = {
+  full_name: string | null;
+  role: string | null;
+  location: string | null;
+  grades: string[] | null;
+};
+
+let message = Astro.url.searchParams.get("message") ?? "";
+let error = "";
+let childError = "";
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const intent = String(form.get("intent") ?? "");
+
+  if (intent === "add_child") {
+    const result = readChildForm(form);
+    if ("error" in result) {
+      childError = result.error ?? "";
+    } else {
+      const { error: insertError } = await supabase
+        .from("children")
+        .insert({ ...result.values, parent_id: user.id });
+      if (insertError) childError = insertError.message;
+      else return Astro.redirect(`/profile?message=${encodeURIComponent(`${result.values.name} was added.`)}#children`);
+    }
+  } else {
+    const role = String(form.get("role") ?? "parent");
+    const { error: saveError } = await supabase.from("profiles").upsert({
+      id: user.id,
+      full_name: String(form.get("full_name") ?? "").trim() || null,
+      role: ROLES.some((r) => r.value === role) ? role : "parent",
+      location: String(form.get("location") ?? "").trim() || null,
+      grades: form.getAll("grades").map(String).filter((g) => GRADES.some((grade) => grade.value === g)),
+      updated_at: new Date().toISOString(),
+    });
+    if (saveError) error = saveError.message;
+    else message = "Your profile has been saved.";
+  }
+}
+
+const [{ data: profileData }, { data: childrenData }] = await Promise.all([
+  supabase.from("profiles").select("full_name, role, location, grades").eq("id", user.id).maybeSingle<Profile>(),
+  supabase.from("children").select("id, name, grade, birth_date, notes").order("created_at").returns<Child[]>(),
+]);
+
+const profile: Profile = profileData ?? {
+  full_name: (user.user_metadata?.full_name as string | undefined) ?? null,
+  role: "parent",
+  location: null,
+  grades: [],
+};
+const children = childrenData ?? [];
+
+const ageFrom = (birthDate: string | null) => {
+  if (!birthDate) return null;
+  const born = new Date(birthDate);
+  const now = new Date();
+  let age = now.getFullYear() - born.getFullYear();
+  if (now < new Date(now.getFullYear(), born.getMonth(), born.getDate())) age--;
+  return age;
+};
+---
+
+<BaseLayout title="My Profile">
+  <section class="max-w-3xl mx-auto px-4 sm:px-6 py-16 space-y-8">
+    {message && (
+      <p class="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 text-sm text-emerald-800">{message}</p>
+    )}
+
+    <!-- Children -->
+    <div id="children" class="bg-white rounded-2xl border border-stone-200 shadow-sm p-8">
+      <h2 class="text-2xl font-bold text-stone-900">My Children</h2>
+      <p class="mt-1 text-sm text-stone-600">Add a profile for each child you homeschool.</p>
+
+      {children.length > 0 ? (
+        <ul class="mt-6 grid gap-4 sm:grid-cols-2">
+          {children.map((child) => {
+            const age = ageFrom(child.birth_date);
+            return (
+              <li class="flex items-center gap-4 rounded-xl border border-stone-200 p-4">
+                <span class="w-12 h-12 shrink-0 rounded-full bg-emerald-100 text-emerald-800 font-bold text-lg flex items-center justify-center">
+                  {child.name.charAt(0).toUpperCase()}
+                </span>
+                <div class="min-w-0 flex-1">
+                  <p class="font-semibold text-stone-900 truncate">{child.name}</p>
+                  <p class="text-sm text-stone-600">
+                    {gradeLabel(child.grade)}{age !== null && ` · Age ${age}`}
+                  </p>
+                </div>
+                <a href={`/profile/children/${child.id}`} class="text-sm font-medium text-emerald-700 hover:underline">
+                  Edit
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p class="mt-6 rounded-xl border border-dashed border-stone-300 p-6 text-center text-sm text-stone-500">
+          No children added yet. Add your first child below.
+        </p>
+      )}
+
+      <form method="POST" class="mt-8 border-t border-stone-200 pt-6 space-y-4">
+        <input type="hidden" name="intent" value="add_child" />
+        <h3 class="font-semibold text-stone-900">Add a child</h3>
+        {childError && (
+          <p class="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">{childError}</p>
+        )}
+        <div class="grid gap-4 sm:grid-cols-3">
+          <label class="block">
+            <span class="block text-sm font-medium text-stone-700 mb-1">Name</span>
+            <input name="name" type="text" required maxlength="80" class={inputClass} />
+          </label>
+          <label class="block">
+            <span class="block text-sm font-medium text-stone-700 mb-1">Grade</span>
+            <select name="grade" required class={inputClass}>
+              <option value="" disabled selected>Choose…</option>
+              {GRADES.map((g) => <option value={g.value}>{g.label}</option>)}
+            </select>
+          </label>
+          <label class="block">
+            <span class="block text-sm font-medium text-stone-700 mb-1">Birthday (optional)</span>
+            <input name="birth_date" type="date" class={inputClass} />
+          </label>
+        </div>
+        <button type="submit" class="rounded-lg bg-emerald-700 px-5 py-2.5 font-semibold text-white hover:bg-emerald-800 transition">
+          Add child
+        </button>
+      </form>
+    </div>
+
+    <!-- Parent profile -->
+    <div class="bg-white rounded-2xl border border-stone-200 shadow-sm p-8">
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <h1 class="text-2xl font-bold text-stone-900">My Profile</h1>
+          <p class="mt-1 text-sm text-stone-600">Signed in as {user.email}</p>
+        </div>
+        <form method="POST" action="/logout">
+          <button type="submit" class="text-sm font-medium text-stone-600 hover:text-emerald-700">Sign out</button>
+        </form>
+      </div>
+
+      {error && (
+        <p class="mt-6 rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">{error}</p>
+      )}
+
+      <form method="POST" class="mt-8 space-y-6">
+        <input type="hidden" name="intent" value="profile" />
+        <label class="block">
+          <span class="block text-sm font-medium text-stone-700 mb-1">Full name</span>
+          <input name="full_name" type="text" value={profile.full_name ?? ""} class={inputClass} />
+        </label>
+
+        <label class="block">
+          <span class="block text-sm font-medium text-stone-700 mb-1">I am a</span>
+          <select name="role" class={inputClass}>
+            {ROLES.map((r) => <option value={r.value} selected={profile.role === r.value}>{r.label}</option>)}
+          </select>
+        </label>
+
+        <label class="block">
+          <span class="block text-sm font-medium text-stone-700 mb-1">City / Country (optional)</span>
+          <input name="location" type="text" value={profile.location ?? ""} class={inputClass} />
+        </label>
+
+        <fieldset>
+          <legend class="block text-sm font-medium text-stone-700 mb-2">Grades I'm teaching</legend>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            {GRADES.map((g) => (
+              <label class="flex items-center gap-2 rounded-lg border border-stone-200 px-3 py-2 text-sm hover:border-emerald-600 cursor-pointer">
+                <input type="checkbox" name="grades" value={g.value} checked={profile.grades?.includes(g.value)} class="accent-emerald-700" />
+                {g.label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <button type="submit" class="rounded-lg bg-emerald-700 px-5 py-2.5 font-semibold text-white hover:bg-emerald-800 transition">
+          Save profile
+        </button>
+      </form>
+    </div>
+  </section>
+</BaseLayout>

@@ -1,0 +1,88 @@
+---
+import BaseLayout from "../../../layouts/BaseLayout.astro";
+import { GRADES, inputClass, readChildForm, type Child } from "../../../lib/family";
+
+export const prerender = false;
+
+const { supabase, user } = Astro.locals;
+if (!user) return Astro.redirect("/login?next=/profile");
+
+const { id } = Astro.params;
+let error = "";
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+
+  if (form.get("intent") === "delete") {
+    const { error: deleteError } = await supabase.from("children").delete().eq("id", id).eq("parent_id", user.id);
+    if (deleteError) error = deleteError.message;
+    else return Astro.redirect("/profile?message=Child%20removed.#children");
+  } else {
+    const result = readChildForm(form);
+    if ("error" in result) {
+      error = result.error ?? "";
+    } else {
+      const { error: updateError } = await supabase
+        .from("children")
+        .update({ ...result.values, updated_at: new Date().toISOString() })
+        .eq("id", id)
+        .eq("parent_id", user.id);
+      if (updateError) error = updateError.message;
+      else return Astro.redirect(`/profile?message=${encodeURIComponent(`${result.values.name}'s profile was saved.`)}#children`);
+    }
+  }
+}
+
+const { data: child } = await supabase
+  .from("children")
+  .select("id, name, grade, birth_date, notes")
+  .eq("id", id)
+  .eq("parent_id", user.id)
+  .maybeSingle<Child>();
+
+if (!child) return Astro.redirect("/profile#children");
+---
+
+<BaseLayout title={`Edit ${child.name}`}>
+  <section class="max-w-xl mx-auto px-4 sm:px-6 py-16">
+    <a href="/profile#children" class="text-sm font-medium text-emerald-700 hover:underline">← Back to my profile</a>
+
+    <div class="mt-4 bg-white rounded-2xl border border-stone-200 shadow-sm p-8">
+      <h1 class="text-2xl font-bold text-stone-900">Edit {child.name}</h1>
+
+      {error && (
+        <p class="mt-5 rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">{error}</p>
+      )}
+
+      <form method="POST" class="mt-6 space-y-4">
+        <input type="hidden" name="intent" value="save" />
+        <label class="block">
+          <span class="block text-sm font-medium text-stone-700 mb-1">Name</span>
+          <input name="name" type="text" required maxlength="80" value={child.name} class={inputClass} />
+        </label>
+        <label class="block">
+          <span class="block text-sm font-medium text-stone-700 mb-1">Grade</span>
+          <select name="grade" required class={inputClass}>
+            {GRADES.map((g) => <option value={g.value} selected={child.grade === g.value}>{g.label}</option>)}
+          </select>
+        </label>
+        <label class="block">
+          <span class="block text-sm font-medium text-stone-700 mb-1">Birthday (optional)</span>
+          <input name="birth_date" type="date" value={child.birth_date ?? ""} class={inputClass} />
+        </label>
+        <label class="block">
+          <span class="block text-sm font-medium text-stone-700 mb-1">Notes (optional)</span>
+          <textarea name="notes" rows="3" class={inputClass} placeholder="Learning style, Quran progress, interests…">{child.notes ?? ""}</textarea>
+        </label>
+        <button type="submit" class="w-full rounded-lg bg-emerald-700 px-4 py-2.5 font-semibold text-white hover:bg-emerald-800 transition">
+          Save changes
+        </button>
+      </form>
+
+      <form method="POST" class="mt-6 border-t border-stone-200 pt-6" onsubmit="return confirm('Remove this child profile? This cannot be undone.');">
+        <input type="hidden" name="intent" value="delete" />
+        <button type="submit" class="text-sm font-medium text-red-600 hover:text-red-700">Remove {child.name}</button>
+      </form>
+    </div>
+  </section>
+</BaseLayout>

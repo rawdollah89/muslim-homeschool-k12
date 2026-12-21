@@ -1,0 +1,68 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+
+export const prerender = false;
+
+const rawNext = Astro.url.searchParams.get("next") ?? "/profile";
+// Only allow same-site relative redirects.
+const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/profile";
+
+if (Astro.locals.user) return Astro.redirect(next);
+
+let error = Astro.url.searchParams.get("error") ?? "";
+let email = "";
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  email = String(form.get("email") ?? "").trim();
+  const password = String(form.get("password") ?? "");
+
+  const { error: signInError } = await Astro.locals.supabase.auth.signInWithPassword({
+    email,
+    password,
+  });
+
+  if (signInError) {
+    error = signInError.message;
+  } else {
+    return Astro.redirect(next);
+  }
+}
+
+const inputClass =
+  "w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-stone-900 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20";
+---
+
+<BaseLayout title="Sign In">
+  <section class="max-w-md mx-auto px-4 sm:px-6 py-16">
+    <div class="bg-white rounded-2xl border border-stone-200 shadow-sm p-8">
+      <h1 class="text-2xl font-bold text-stone-900">Welcome back</h1>
+      <p class="mt-2 text-sm text-stone-600">Sign in to continue your family's learning.</p>
+
+      {error && (
+        <p class="mt-5 rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">
+          {error}
+        </p>
+      )}
+
+      <form method="POST" class="mt-6 space-y-4">
+        <label class="block">
+          <span class="block text-sm font-medium text-stone-700 mb-1">Email</span>
+          <input name="email" type="email" required value={email} autocomplete="email" class={inputClass} />
+        </label>
+        <label class="block">
+          <span class="block text-sm font-medium text-stone-700 mb-1">Password</span>
+          <input name="password" type="password" required autocomplete="current-password" class={inputClass} />
+        </label>
+        <button type="submit" class="w-full rounded-lg bg-emerald-700 px-4 py-2.5 font-semibold text-white hover:bg-emerald-800 transition">
+          Sign in
+        </button>
+      </form>
+
+      <p class="mt-6 text-center text-sm text-stone-600">
+        New here?
+        <a href="/register" class="font-medium text-emerald-700 hover:underline">Create an account</a>
+      </p>
+    </div>
+  </section>
+</BaseLayout>

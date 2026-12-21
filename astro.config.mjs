@@ -1,5 +1,5 @@
 // @ts-check
-import { defineConfig } from 'astro/config';
+import { defineConfig, envField } from 'astro/config';
 
 import cloudflare from '@astrojs/cloudflare';
 
@@ -11,6 +11,13 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
   adapter: cloudflare(),
   integrations: [mdx(), react()],
+
+  env: {
+    schema: {
+      SUPABASE_URL: envField.string({ context: 'server', access: 'public' }),
+      SUPABASE_ANON_KEY: envField.string({ context: 'server', access: 'public' }),
+    },
+  },
 
   vite: {
     plugins: [tailwindcss()]
