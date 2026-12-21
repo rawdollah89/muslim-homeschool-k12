@@ -55,7 +55,7 @@ if (Astro.request.method === "POST") {
 
 const [{ data: profileData }, { data: childrenData }] = await Promise.all([
   supabase.from("profiles").select("full_name, role, location, grades").eq("id", user.id).maybeSingle<Profile>(),
-  supabase.from("children").select("id, name, grade, birth_date, notes").order("created_at").returns<Child[]>(),
+  supabase.from("children").select("id, name, grade, birth_date, notes").order("created_at").overrideTypes<Child[], { merge: false }>(),
 ]);
 
 const profile: Profile = profileData ?? {
