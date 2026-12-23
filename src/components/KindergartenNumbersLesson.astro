@@ -1,0 +1,880 @@
+---
+import { ELEVENLABS_API_KEY, OPENAI_API_KEY } from "astro:env/server";
+import type { InteractiveStep } from "../lib/kindergarten-curriculum";
+
+interface Props {
+  badgeLabel: string;
+  skyClass?: string;
+  steps: InteractiveStep[];
+  lessonKey?: string;
+}
+
+const {
+  badgeLabel,
+  skyClass = "from-sky-200 via-sky-100 to-emerald-100",
+  steps,
+  lessonKey = "lesson",
+} = Astro.props;
+
+const studioProvider = OPENAI_API_KEY?.trim()
+  ? "openai"
+  : ELEVENLABS_API_KEY?.trim()
+    ? "elevenlabs"
+    : "";
+const studioLabel =
+  studioProvider === "openai"
+    ? "Studio AI Voice · OpenAI"
+    : studioProvider === "elevenlabs"
+      ? "Studio AI Voice · ElevenLabs"
+      : "";
+
+const serializedSteps = JSON.stringify(steps);
+const welcomeStep = steps[0];
+const initialBadge =
+  welcomeStep?.type === "welcome" ? welcomeStep.badge : "Hi!";
+const initialWord =
+  welcomeStep?.type === "welcome" ? welcomeStep.word : "Let's Play!";
+const initialEmojis =
+  welcomeStep?.type === "welcome" ? welcomeStep.emojis : ["☀️", "🍎", "⭐", "🦋"];
+---
+
+<div
+  id="numbers-lesson-player"
+  data-studio-provider={studioProvider}
+  data-lesson-key={lessonKey}
+  class={`relative w-full overflow-hidden rounded-3xl border-2 border-amber-200/80 bg-gradient-to-b ${skyClass} shadow-lg select-none`}
+>
+  <script id="nl-steps-json" type="application/json" set:html={serializedSteps} />
+
+  <!-- Decorative Storybook Sky & Hills -->
+  <div class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+    <div class="nl-float-slow absolute -top-6 right-8 h-24 w-24 rounded-full bg-amber-300/80 blur-[1px] shadow-[0_0_50px_rgba(251,191,36,0.65)]"></div>
+    <svg class="nl-drift absolute top-8 left-6 w-28 text-white/85" viewBox="0 0 120 48" fill="currentColor">
+      <circle cx="32" cy="28" r="16" />
+      <circle cx="56" cy="20" r="20" />
+      <circle cx="82" cy="28" r="15" />
+      <rect x="30" y="24" width="54" height="20" rx="10" />
+    </svg>
+    <svg class="nl-drift-slow absolute top-14 right-28 w-24 text-white/75" viewBox="0 0 120 48" fill="currentColor">
+      <circle cx="34" cy="28" r="14" />
+      <circle cx="58" cy="22" r="18" />
+      <circle cx="80" cy="28" r="14" />
+      <rect x="32" y="25" width="50" height="17" rx="8" />
+    </svg>
+    <svg class="absolute bottom-0 left-0 w-full h-28 text-emerald-400/30" viewBox="0 0 800 120" preserveAspectRatio="none" fill="currentColor">
+      <path d="M0,70 Q200,10 420,65 T800,50 L800,120 L0,120 Z" />
+    </svg>
+    <svg class="absolute bottom-0 left-0 w-full h-20 text-emerald-500/20" viewBox="0 0 800 100" preserveAspectRatio="none" fill="currentColor">
+      <path d="M0,45 Q240,95 480,40 T800,60 L800,100 L0,100 Z" />
+    </svg>
+  </div>
+
+  <!-- Confetti Layer -->
+  <div id="nl-confetti" class="pointer-events-none absolute inset-0 overflow-hidden z-20" aria-hidden="true"></div>
+
+  <!-- Top HUD Bar -->
+  <div class="relative z-10 flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6 pt-4">
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="rounded-full bg-white/90 px-3 py-1 text-xs font-extrabold text-emerald-800 shadow-sm capitalize">
+        {badgeLabel}
+      </span>
+      {studioLabel ? (
+        <span class="rounded-full bg-emerald-700 px-2.5 py-1 text-[11px] font-semibold text-white shadow-sm">
+          ✨ {studioLabel}
+        </span>
+      ) : (
+        <span class="rounded-full bg-amber-100 border border-amber-300 px-2.5 py-1 text-[11px] font-semibold text-amber-900">
+          Browser voice · Add OpenAI or ElevenLabs key for Studio Voice
+        </span>
+      )}
+    </div>
+
+    <div class="flex items-center gap-3">
+      <span id="nl-step-label" class="rounded-full bg-white/85 px-3 py-1 text-xs font-bold text-stone-700 shadow-sm">
+        Ready to play!
+      </span>
+      <div class="flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 shadow-sm" title="Stars earned">
+        <span id="nl-star-1" class="text-base text-stone-300 transition-transform duration-300">★</span>
+        <span id="nl-star-2" class="text-base text-stone-300 transition-transform duration-300">★</span>
+        <span id="nl-star-3" class="text-base text-stone-300 transition-transform duration-300">★</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Storybook Stage -->
+  <div class="relative z-10 grid gap-4 md:grid-cols-12 items-center px-4 sm:px-6 py-5 min-h-[21rem] sm:min-h-[23rem]">
+    <!-- Animated Teacher Amina Column -->
+    <div class="md:col-span-4 flex flex-col items-center">
+      <div class="relative mb-2 w-full max-w-xs rounded-2xl bg-white px-4 py-3 text-center shadow-md border-2 border-amber-200">
+        <p id="nl-speech-bubble" class="text-sm font-bold text-stone-800 leading-snug">
+          Assalamu alaikum, friend! Press Start Lesson to learn and play with me!
+        </p>
+        <div class="absolute -bottom-2 left-1/2 -translate-x-1/2 h-4 w-4 rotate-45 bg-white border-r-2 border-b-2 border-amber-200"></div>
+      </div>
+
+      <div id="nl-teacher" class="nl-teacher-idle relative w-36 h-36 sm:w-40 sm:h-40">
+        <svg viewBox="0 0 180 180" class="w-full h-full drop-shadow-md" aria-label="Teacher Amina">
+          <path d="M35,178 C38,138 62,126 90,126 C118,126 142,138 145,178 Z" fill="#0d9488" />
+          <path d="M68,128 Q90,145 112,128 L106,178 L74,178 Z" fill="#14b8a6" />
+          <path d="M40,95 C40,48 60,26 90,26 C120,26 140,48 140,95 C140,126 124,148 90,148 C56,148 40,126 40,95 Z" fill="#0f766e" />
+          <path d="M52,92 C52,58 68,40 90,40 C112,40 128,58 128,92 C128,116 112,130 90,130 C68,130 52,116 52,92 Z" fill="#2dd4bf" />
+          <ellipse cx="90" cy="88" rx="33" ry="37" fill="#f6c79c" />
+          <ellipse cx="69" cy="96" rx="6.5" ry="4" fill="#fb7185" opacity="0.45" />
+          <ellipse cx="111" cy="96" rx="6.5" ry="4" fill="#fb7185" opacity="0.45" />
+          <g class="nl-eyes">
+            <ellipse cx="77" cy="83" rx="4.2" ry="5" fill="#1c1917" />
+            <circle cx="78.5" cy="81.2" r="1.6" fill="#ffffff" />
+            <ellipse cx="103" cy="83" rx="4.2" ry="5" fill="#1c1917" />
+            <circle cx="104.5" cy="81.2" r="1.6" fill="#ffffff" />
+          </g>
+          <path d="M70,73 Q77,69 83,73" fill="none" stroke="#44403c" stroke-width="2.4" stroke-linecap="round" />
+          <path d="M97,73 Q103,69 110,73" fill="none" stroke="#44403c" stroke-width="2.4" stroke-linecap="round" />
+          <path id="nl-mouth-smile" d="M77,102 Q90,114 103,102" fill="none" stroke="#9f1239" stroke-width="3.2" stroke-linecap="round" />
+          <ellipse id="nl-mouth-talk" cx="90" cy="105" rx="9" ry="6.5" fill="#be123c" class="hidden" />
+          <g class="nl-wave-hand" style="transform-origin: 146px 136px;">
+            <circle cx="150" cy="122" r="11" fill="#f6c79c" stroke="#e5a978" stroke-width="1.5" />
+            <path d="M144,114 L142,106 M149,112 L149,103 M154,113 L156,105" stroke="#f6c79c" stroke-width="4" stroke-linecap="round" />
+          </g>
+        </svg>
+        <span class="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-teal-800 px-3 py-0.5 text-[11px] font-bold text-white shadow">
+          Teacher Amina
+        </span>
+      </div>
+    </div>
+
+    <!-- Interactive Learning Stage Column -->
+    <div class="md:col-span-8 flex flex-col items-center justify-center text-center">
+      <div id="nl-number-badge" class="flex flex-wrap items-baseline justify-center gap-3">
+        <span
+          id="nl-stage-number"
+          class="text-6xl sm:text-7xl font-black tracking-tight text-emerald-800 drop-shadow-[0_4px_0_rgba(255,255,255,0.95)] transition-transform duration-300"
+        >
+          {initialBadge}
+        </span>
+        <span
+          id="nl-stage-word"
+          class="rounded-2xl bg-amber-400 px-4 py-1 text-xl sm:text-2xl font-black text-stone-900 shadow-sm"
+        >
+          {initialWord}
+        </span>
+      </div>
+
+      <p id="nl-action-hint" class="mt-2 text-xs sm:text-sm font-bold text-teal-900/90">
+        Watch, listen, and tap each card to practice together!
+      </p>
+
+      <div
+        id="nl-stage-canvas"
+        class="mt-4 w-full max-w-xl rounded-3xl bg-white/85 backdrop-blur-sm border-2 border-white p-4 sm:p-5 shadow-inner min-h-[9.5rem] flex flex-col items-center justify-center gap-3"
+        aria-live="polite"
+      >
+        <div id="nl-objects" class="flex flex-wrap items-center justify-center gap-3">
+          {initialEmojis.map((em, idx) => (
+            <span class="text-5xl nl-bounce-soft" style={`animation-delay:${idx * 0.18}s`}>{em}</span>
+          ))}
+        </div>
+        <div id="nl-quiz-choices" class="hidden flex-wrap items-center justify-center gap-4 pt-1"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Controls Bar -->
+  <div class="relative z-10 bg-white/90 backdrop-blur-sm border-t border-amber-200/70 px-4 sm:px-6 py-3.5 space-y-2.5">
+    <div class="h-2.5 w-full overflow-hidden rounded-full bg-stone-200/90">
+      <div id="nl-progress" class="h-full w-0 rounded-full bg-gradient-to-r from-amber-400 via-emerald-500 to-teal-600 transition-all duration-500"></div>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          id="nl-play-btn"
+          type="button"
+          class="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-5 py-2 text-sm font-black text-stone-950 shadow-sm hover:bg-amber-300 active:scale-95 transition cursor-pointer"
+        >
+          <span id="nl-play-icon">▶</span>
+          <span id="nl-play-label">Start Lesson</span>
+        </button>
+        <button
+          id="nl-prev-btn"
+          type="button"
+          class="rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-sm font-bold text-stone-700 hover:bg-stone-50 transition cursor-pointer"
+        >
+          ← Back
+        </button>
+        <button
+          id="nl-next-btn"
+          type="button"
+          class="rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-sm font-bold text-stone-700 hover:bg-stone-50 transition cursor-pointer"
+        >
+          Next →
+        </button>
+      </div>
+
+      <div class="flex items-center gap-2">
+        {!studioProvider && (
+          <select
+            id="nl-voice-select"
+            title="Fallback browser voice"
+            class="max-w-[10rem] truncate rounded-xl border border-stone-200 bg-white px-2.5 py-2 text-xs font-semibold text-stone-700 cursor-pointer"
+          >
+            <option value="">Browser voice…</option>
+          </select>
+        )}
+        <button
+          id="nl-mute-btn"
+          type="button"
+          class="rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-xs font-bold text-stone-700 hover:bg-stone-50 transition cursor-pointer"
+        >
+          🔊 Sound on
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+{!studioProvider && (
+  <p class="mt-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs text-amber-900">
+    <strong>Want a real Ms. Rachel–style Studio AI Voice?</strong> Add <code>OPENAI_API_KEY</code> (recommended — uses OpenAI <code>gpt-4o-mini-tts</code>) or <code>ELEVENLABS_API_KEY</code> to <code>.env</code> and <code>.dev.vars</code>. You can also run <code>node scripts/generate-lesson-audio.mjs</code> once to save static <code>.mp3</code> clips for unlimited free replays.
+  </p>
+)}
+
+<style>
+  @keyframes nlPopIn {
+    0% { transform: scale(0.25) translateY(14px) rotate(-6deg); opacity: 0; }
+    65% { transform: scale(1.14) translateY(-4px) rotate(2deg); opacity: 1; }
+    100% { transform: scale(1) translateY(0) rotate(0); opacity: 1; }
+  }
+  @keyframes nlFloat {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-6px); }
+  }
+  @keyframes nlDrift {
+    0%, 100% { transform: translateX(0px); }
+    50% { transform: translateX(14px); }
+  }
+  @keyframes nlWave {
+    0%, 100% { transform: rotate(0deg); }
+    25% { transform: rotate(-18deg); }
+    55% { transform: rotate(14deg); }
+    80% { transform: rotate(-10deg); }
+  }
+  @keyframes nlTalkMouth {
+    0%, 100% { transform: scaleY(0.45); }
+    50% { transform: scaleY(1.15); }
+  }
+  @keyframes nlBlink {
+    0%, 92%, 100% { transform: scaleY(1); }
+    96% { transform: scaleY(0.1); }
+  }
+  @keyframes nlConfettiFall {
+    0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+    100% { transform: translateY(420px) rotate(520deg); opacity: 0; }
+  }
+  @keyframes nlWobble {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-7px); }
+    75% { transform: translateX(7px); }
+  }
+
+  .nl-pop { animation: nlPopIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+  .nl-float-slow { animation: nlFloat 4.5s ease-in-out infinite; }
+  .nl-bounce-soft { display: inline-block; animation: nlFloat 2.4s ease-in-out infinite; }
+  .nl-drift { animation: nlDrift 9s ease-in-out infinite; }
+  .nl-drift-slow { animation: nlDrift 13s ease-in-out infinite reverse; }
+  .nl-wobble { animation: nlWobble 0.35s ease-in-out; }
+
+  .nl-eyes { transform-origin: 90px 83px; animation: nlBlink 4.2s infinite; }
+  .is-waving .nl-wave-hand { animation: nlWave 0.75s ease-in-out infinite; }
+  .is-talking #nl-mouth-smile { display: none; }
+  .is-talking #nl-mouth-talk {
+    display: block;
+    transform-origin: 90px 105px;
+    animation: nlTalkMouth 0.24s ease-in-out infinite;
+  }
+  .nl-confetti-piece {
+    position: absolute;
+    top: -12px;
+    width: 10px;
+    height: 14px;
+    border-radius: 3px;
+    animation: nlConfettiFall 2.1s ease-in forwards;
+  }
+</style>
+
+<script is:inline>
+  (() => {
+    const root = document.getElementById("numbers-lesson-player");
+    const stepsNode = document.getElementById("nl-steps-json");
+    if (!root || !stepsNode) return;
+
+    let steps = [];
+    try {
+      steps = JSON.parse(stepsNode.textContent || "[]");
+    } catch {
+      return;
+    }
+    if (!steps.length) return;
+
+    const studioProvider = root.getAttribute("data-studio-provider") || "";
+    const countWords = ["One!", "Two!", "Three!", "Four!", "Five!", "Six!", "Seven!", "Eight!", "Nine!", "Ten!"];
+
+    const numEl = document.getElementById("nl-stage-number");
+    const wordEl = document.getElementById("nl-stage-word");
+    const hintEl = document.getElementById("nl-action-hint");
+    const bubbleEl = document.getElementById("nl-speech-bubble");
+    const objEl = document.getElementById("nl-objects");
+    const quizEl = document.getElementById("nl-quiz-choices");
+    const stepEl = document.getElementById("nl-step-label");
+    const progEl = document.getElementById("nl-progress");
+    const teacherEl = document.getElementById("nl-teacher");
+    const confettiEl = document.getElementById("nl-confetti");
+    const playBtn = document.getElementById("nl-play-btn");
+    const playIcon = document.getElementById("nl-play-icon");
+    const playLabel = document.getElementById("nl-play-label");
+    const prevBtn = document.getElementById("nl-prev-btn");
+    const nextBtn = document.getElementById("nl-next-btn");
+    const muteBtn = document.getElementById("nl-mute-btn");
+    const voiceSelect = document.getElementById("nl-voice-select");
+
+    let index = -1;
+    let playing = false;
+    let muted = false;
+    let runToken = 0;
+    let audioCtx = null;
+    let activeAudio = null;
+    let availableVoices = [];
+    let selectedVoice = null;
+    let studioEnabled = Boolean(studioProvider);
+
+    const ttsCache = new Map();
+    const ttsInFlight = new Map();
+    const staticAudioHashes = new Set();
+    let manifestLoaded = false;
+
+    const manifestPromise = fetch("/audio/lessons/manifest.json")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((list) => {
+        if (Array.isArray(list)) list.forEach((h) => staticAudioHashes.add(String(h)));
+      })
+      .catch(() => {})
+      .finally(() => {
+        manifestLoaded = true;
+      });
+
+    const chimeNotes = [523.25, 587.33, 659.25, 698.46, 783.99, 880.0, 987.77, 1046.5, 1174.66, 1318.51];
+
+    // Stable short hash matching scripts/generate-lesson-audio.mjs for pre-generated free static MP3 playback
+    function hashClip(style, text) {
+      let h = 2166136261;
+      const str = `${style}::${text}`;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return (h >>> 0).toString(16).padStart(8, "0");
+    }
+
+    function getAudioCtx() {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      if (!audioCtx) audioCtx = new Ctx();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      return audioCtx;
+    }
+
+    function playTone(freq, duration = 0.28, delay = 0, type = "triangle", volume = 0.14) {
+      if (muted) return;
+      try {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const start = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.exponentialRampToValueAtTime(volume, start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + duration + 0.03);
+      } catch {}
+    }
+
+    function playChime(i) {
+      playTone(chimeNotes[i % chimeNotes.length], 0.32, 0, "triangle", 0.16);
+    }
+    function playWelcomeJingle() {
+      playTone(523.25, 0.22, 0.0, "triangle", 0.13);
+      playTone(659.25, 0.22, 0.15, "triangle", 0.13);
+      playTone(783.99, 0.22, 0.3, "triangle", 0.13);
+      playTone(1046.5, 0.42, 0.45, "triangle", 0.15);
+    }
+    function playCelebrationFanfare() {
+      playTone(523.25, 0.18, 0.0, "sine", 0.14);
+      playTone(659.25, 0.18, 0.12, "sine", 0.14);
+      playTone(783.99, 0.18, 0.24, "sine", 0.14);
+      playTone(1046.5, 0.55, 0.36, "triangle", 0.18);
+    }
+
+    function launchConfetti(count = 32) {
+      if (!confettiEl) return;
+      const colors = ["#f59e0b", "#10b981", "#ec4899", "#38bdf8", "#a855f7", "#fb7185"];
+      for (let i = 0; i < count; i++) {
+        const piece = document.createElement("span");
+        piece.className = "nl-confetti-piece";
+        piece.style.left = `${Math.random() * 100}%`;
+        piece.style.backgroundColor = colors[i % colors.length];
+        piece.style.animationDelay = `${Math.random() * 0.45}s`;
+        piece.style.animationDuration = `${1.6 + Math.random() * 0.9}s`;
+        confettiEl.appendChild(piece);
+        setTimeout(() => piece.remove(), 2700);
+      }
+    }
+
+    function earnStar(starIdx) {
+      const el = document.getElementById(`nl-star-${starIdx}`);
+      if (el) {
+        el.classList.remove("text-stone-300");
+        el.classList.add("text-amber-400", "scale-125");
+        setTimeout(() => el.classList.remove("scale-125"), 450);
+      }
+    }
+
+    function setTeacherState({ talking = false, waving = false }) {
+      if (!teacherEl) return;
+      teacherEl.classList.toggle("is-talking", talking);
+      teacherEl.classList.toggle("is-waving", waving);
+    }
+
+    function scoreVoice(v) {
+      const name = v.name.toLowerCase();
+      const lang = (v.lang || "").toLowerCase();
+      if (!lang.startsWith("en")) return -100;
+      let score = lang === "en-us" ? 20 : 10;
+      if (name.includes("natural") || name.includes("neural") || name.includes("online")) score += 80;
+      if (name.includes("ava")) score += 45;
+      if (name.includes("jenny")) score += 42;
+      if (name.includes("aria")) score += 40;
+      if (name.includes("emma")) score += 38;
+      if (name.includes("ana")) score += 36;
+      if (name.includes("samantha") || name.includes("karen")) score += 35;
+      if (name.includes("google us english")) score += 32;
+      if (name.includes("zira")) score += 12;
+      if (name.includes("david") || name.includes("mark") || name.includes("george")) score -= 35;
+      return score;
+    }
+
+    function populateVoices() {
+      if (!("speechSynthesis" in window)) return;
+      const voices = window.speechSynthesis.getVoices();
+      if (!voices.length) return;
+      availableVoices = voices.filter((v) => (v.lang || "").toLowerCase().startsWith("en")).sort((a, b) => scoreVoice(b) - scoreVoice(a));
+      if (!availableVoices.length) availableVoices = voices;
+      selectedVoice = availableVoices.find((v) => v.name === selectedVoice?.name) || availableVoices[0];
+
+      if (voiceSelect) {
+        voiceSelect.innerHTML = "";
+        for (const v of availableVoices.slice(0, 18)) {
+          const opt = document.createElement("option");
+          opt.value = v.name;
+          opt.textContent = v.name.replace(/Microsoft |Google |Online \(Natural\) /gi, (m) =>
+            m.toLowerCase().includes("natural") ? "★ " : "",
+          ).trim();
+          if (v.name === selectedVoice?.name) opt.selected = true;
+          voiceSelect.appendChild(opt);
+        }
+      }
+    }
+
+    if ("speechSynthesis" in window) {
+      populateVoices();
+      window.speechSynthesis.addEventListener("voiceschanged", populateVoices);
+    }
+
+    if (voiceSelect) {
+      voiceSelect.addEventListener("change", () => {
+        const chosen = availableVoices.find((v) => v.name === voiceSelect.value);
+        if (chosen) {
+          selectedVoice = chosen;
+          stopAllAudio();
+          speak("Hi friend! Let's learn together!", "teacher", runToken);
+        }
+      });
+    }
+
+    async function fetchStudioAudioUrl(text, style = "teacher") {
+      const key = `${style}::${text}`;
+      if (ttsCache.has(key)) return ttsCache.get(key);
+      if (ttsInFlight.has(key)) return ttsInFlight.get(key);
+
+      const promise = (async () => {
+        if (!manifestLoaded) await manifestPromise;
+
+        // 1) Check pre-generated static MP3 in /audio/lessons/<hash>.mp3 (100% free forever!)
+        const h = hashClip(style, text);
+        if (staticAudioHashes.has(h)) {
+          const staticUrl = `/audio/lessons/${h}.mp3`;
+          ttsCache.set(key, staticUrl);
+          return staticUrl;
+        }
+
+        // 2) Live Studio TTS endpoint (OpenAI gpt-4o-mini-tts or ElevenLabs)
+        if (!studioEnabled) return null;
+        try {
+          const res = await fetch("/api/tts", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text, style }),
+          });
+          if (!res.ok) {
+            if (res.status === 501) studioEnabled = false;
+            return null;
+          }
+          const blob = await res.blob();
+          const url = URL.createObjectURL(blob);
+          ttsCache.set(key, url);
+          return url;
+        } catch {
+          return null;
+        } finally {
+          ttsInFlight.delete(key);
+        }
+      })();
+
+      ttsInFlight.set(key, promise);
+      return promise;
+    }
+
+    function prefetchText(text, style = "teacher") {
+      if (text && (studioEnabled || true)) fetchStudioAudioUrl(text, style);
+    }
+
+    function stopAllAudio() {
+      if (activeAudio) {
+        activeAudio.pause();
+        activeAudio.currentTime = 0;
+        activeAudio = null;
+      }
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      setTeacherState({ talking: false, waving: false });
+    }
+
+    function wait(ms, token) {
+      return new Promise((resolve) => setTimeout(() => resolve(token === runToken), ms));
+    }
+
+    async function speak(text, style = "teacher", token = runToken, waving = false) {
+      if (token !== runToken) return false;
+      if (bubbleEl) bubbleEl.textContent = text;
+
+      if (muted) {
+        setTeacherState({ talking: true, waving });
+        const ok = await wait(Math.max(950, text.length * 36), token);
+        setTeacherState({ talking: false, waving: false });
+        return ok;
+      }
+
+      const audioUrl = await fetchStudioAudioUrl(text, style);
+      if (token !== runToken) return false;
+      if (audioUrl) {
+        return await new Promise((resolve) => {
+          const audio = new Audio(audioUrl);
+          activeAudio = audio;
+          setTeacherState({ talking: true, waving });
+          audio.onended = () => {
+            activeAudio = null;
+            setTeacherState({ talking: false, waving: false });
+            resolve(token === runToken);
+          };
+          audio.onerror = () => {
+            activeAudio = null;
+            setTeacherState({ talking: false, waving: false });
+            resolve(token === runToken);
+          };
+          audio.play().catch(() => {
+            activeAudio = null;
+            setTeacherState({ talking: false, waving: false });
+            resolve(token === runToken);
+          });
+        });
+      }
+
+      if (!("speechSynthesis" in window)) return await wait(1600, token);
+
+      return await new Promise((resolve) => {
+        const utter = new SpeechSynthesisUtterance(text);
+        if (selectedVoice) utter.voice = selectedVoice;
+        utter.lang = selectedVoice?.lang || "en-US";
+        const isNatural = selectedVoice && /natural|neural/i.test(selectedVoice.name);
+        utter.rate = style === "count" ? 0.94 : 0.92;
+        utter.pitch = isNatural ? 1.07 : 1.14;
+        setTeacherState({ talking: true, waving });
+        utter.onend = () => {
+          setTeacherState({ talking: false, waving: false });
+          resolve(token === runToken);
+        };
+        utter.onerror = () => {
+          setTeacherState({ talking: false, waving: false });
+          resolve(token === runToken);
+        };
+        window.speechSynthesis.speak(utter);
+      });
+    }
+
+    function createCountCard(emoji, num, colorClass) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className =
+        `nl-pop relative inline-flex h-16 w-16 flex-col items-center justify-center rounded-2xl border-2 ${colorClass} shadow-sm hover:scale-110 active:scale-95 transition-transform cursor-pointer`;
+      btn.innerHTML = `<span class="text-3xl leading-none">${emoji}</span><span class="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full bg-emerald-700 text-xs font-black text-white shadow">${num}</span>`;
+      btn.addEventListener("click", () => {
+        playChime(num - 1);
+        if (!muted) {
+          stopAllAudio();
+          speak(countWords[num - 1] || String(num), "count", runToken);
+        }
+      });
+      return btn;
+    }
+
+    function createSpotlightCard(card, idx) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className =
+        `nl-pop flex flex-col items-center justify-center gap-1.5 rounded-2xl border-2 ${card.color} px-4 py-3 min-w-[7.5rem] shadow-sm hover:scale-105 active:scale-95 transition-transform cursor-pointer`;
+      btn.innerHTML = `<span class="text-4xl leading-none">${card.icon}</span><span class="text-xs sm:text-sm font-extrabold text-stone-800">${card.label}</span>`;
+      btn.addEventListener("click", () => {
+        playChime(idx);
+        stopAllAudio();
+        speak(card.speak, "teacher", runToken);
+      });
+      return btn;
+    }
+
+    function prefetchStep(nextIdx) {
+      if (nextIdx < 0 || nextIdx >= steps.length) return;
+      const next = steps[nextIdx];
+      if (next.type === "welcome" || next.type === "finale") prefetchText(next.say, "celebrate");
+      else if (next.type === "count") {
+        prefetchText(next.intro, "teacher");
+        prefetchText(next.outro, "celebrate");
+      } else if (next.type === "spotlight") {
+        prefetchText(next.say, "teacher");
+        next.cards.forEach((c) => prefetchText(c.speak, "teacher"));
+      } else if (next.type === "quiz") {
+        prefetchText(next.prompt, "teacher");
+        prefetchText(next.winSay, "celebrate");
+      }
+    }
+
+    async function runStep(i, autoAdvance) {
+      const token = ++runToken;
+      stopAllAudio();
+      const s = steps[i];
+      if (!s) return;
+
+      stepEl.textContent = `Part ${i + 1} of ${steps.length}`;
+      progEl.style.width = `${Math.round(((i + 1) / steps.length) * 100)}%`;
+      quizEl.innerHTML = "";
+      quizEl.classList.add("hidden");
+      quizEl.classList.remove("flex");
+      objEl.innerHTML = "";
+
+      prefetchStep(i + 1);
+
+      if (s.type === "welcome") {
+        numEl.textContent = s.badge;
+        wordEl.textContent = s.word;
+        hintEl.textContent = s.hint;
+        s.emojis.forEach((em, idx) => {
+          const span = document.createElement("span");
+          span.className = "text-5xl nl-bounce-soft";
+          span.style.animationDelay = `${idx * 0.16}s`;
+          span.textContent = em;
+          objEl.appendChild(span);
+        });
+        playWelcomeJingle();
+        const ok = await speak(s.say, "celebrate", token, true);
+        if (!ok) return;
+        if (autoAdvance && playing && (await wait(650, token))) {
+          index++;
+          runStep(index, true);
+        }
+        return;
+      }
+
+      if (s.type === "spotlight") {
+        numEl.textContent = s.badge;
+        wordEl.textContent = s.word;
+        hintEl.textContent = s.hint;
+        const okIntro = await speak(s.say, "teacher", token, false);
+        if (!okIntro) return;
+
+        for (let k = 0; k < s.cards.length; k++) {
+          if (token !== runToken) return;
+          playChime(k);
+          objEl.appendChild(createSpotlightCard(s.cards[k], k));
+          const okCard = await speak(s.cards[k].speak, "teacher", token, false);
+          if (!okCard) return;
+          if (!(await wait(200, token))) return;
+        }
+        playCelebrationFanfare();
+        launchConfetti(14);
+        if (autoAdvance && playing && (await wait(700, token))) {
+          index++;
+          runStep(index, true);
+        }
+        return;
+      }
+
+      if (s.type === "count") {
+        numEl.textContent = String(s.num);
+        wordEl.textContent = s.word;
+        hintEl.textContent = "Tap any picture to hear it count again!";
+        for (let k = 1; k <= s.num; k++) prefetchText(countWords[k - 1], "count");
+        prefetchText(s.outro, "celebrate");
+
+        const okIntro = await speak(s.intro, "teacher", token, false);
+        if (!okIntro) return;
+
+        for (let k = 1; k <= s.num; k++) {
+          if (token !== runToken) return;
+          playChime(k - 1);
+          objEl.appendChild(createCountCard(s.emoji, k, s.color));
+          const okCount = await speak(countWords[k - 1], "count", token, false);
+          if (!okCount) return;
+          if (!(await wait(140, token))) return;
+        }
+
+        playCelebrationFanfare();
+        launchConfetti(16);
+        const okOutro = await speak(s.outro, "celebrate", token, true);
+        if (!okOutro) return;
+
+        if (autoAdvance && playing && (await wait(700, token))) {
+          index++;
+          runStep(index, true);
+        }
+        return;
+      }
+
+      if (s.type === "quiz") {
+        numEl.textContent = "★";
+        wordEl.textContent = s.word;
+        hintEl.textContent = "Tap the right bubble to win a gold star!";
+        s.emojis.forEach((em, idx) => {
+          const span = document.createElement("span");
+          span.className = "nl-pop text-4xl sm:text-5xl";
+          span.style.animationDelay = `${idx * 0.06}s`;
+          span.textContent = em;
+          objEl.appendChild(span);
+        });
+
+        quizEl.classList.remove("hidden");
+        quizEl.classList.add("flex");
+        let solved = false;
+
+        s.choices.forEach((choice) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          const isLong = String(choice).length > 3;
+          btn.className = isLong
+            ? "nl-pop rounded-full border-4 border-white bg-gradient-to-br from-amber-300 to-amber-500 px-5 py-3 text-base font-black text-stone-950 shadow-lg hover:scale-105 active:scale-95 transition cursor-pointer"
+            : "nl-pop h-20 w-20 rounded-full border-4 border-white bg-gradient-to-br from-amber-300 to-amber-500 text-3xl font-black text-stone-950 shadow-lg hover:scale-110 active:scale-95 transition cursor-pointer";
+          btn.textContent = String(choice);
+          btn.addEventListener("click", async () => {
+            if (solved) return;
+            if (String(choice) === String(s.correct)) {
+              solved = true;
+              btn.className = isLong
+                ? "rounded-full border-4 border-white bg-gradient-to-br from-emerald-400 to-emerald-600 px-5 py-3 text-base font-black text-white shadow-xl scale-105 transition"
+                : "h-20 w-20 rounded-full border-4 border-white bg-gradient-to-br from-emerald-400 to-emerald-600 text-3xl font-black text-white shadow-xl scale-110 transition";
+              earnStar(s.starIndex);
+              playCelebrationFanfare();
+              launchConfetti(42);
+              const qToken = ++runToken;
+              stopAllAudio();
+              const okWin = await speak(s.winSay, "celebrate", qToken, true);
+              if (!okWin) return;
+              if (playing && (await wait(800, qToken))) {
+                index++;
+                runStep(index, true);
+              }
+            } else {
+              btn.classList.add("nl-wobble");
+              setTimeout(() => btn.classList.remove("nl-wobble"), 360);
+              playTone(310, 0.22, 0, "sine", 0.12);
+              const qToken = ++runToken;
+              stopAllAudio();
+              speak(`Ooh, good try! Let's look for ${s.correct}!`, "teacher", qToken, false);
+            }
+          });
+          quizEl.appendChild(btn);
+        });
+
+        await speak(s.prompt, "teacher", token, false);
+        return;
+      }
+
+      if (s.type === "finale") {
+        numEl.textContent = s.badge;
+        wordEl.textContent = s.word;
+        hintEl.textContent = s.hint;
+        earnStar(1);
+        earnStar(2);
+        earnStar(3);
+        objEl.innerHTML =
+          '<div class="flex flex-col items-center gap-2"><div class="text-5xl">🏆 ⭐⭐⭐</div><p class="text-base font-extrabold text-emerald-800">Lesson Complete! MashaAllah!</p></div>';
+        playCelebrationFanfare();
+        launchConfetti(55);
+        await speak(s.say, "celebrate", token, true);
+        pause();
+        stepEl.textContent = "Lesson complete! 🎉";
+        playLabel.textContent = "Play again";
+      }
+    }
+
+    function pause() {
+      playing = false;
+      runToken++;
+      stopAllAudio();
+      playIcon.textContent = "▶";
+      playLabel.textContent = index >= 0 && index < steps.length - 1 ? "Resume" : "Start Lesson";
+    }
+
+    function play() {
+      playing = true;
+      playIcon.textContent = "❚❚";
+      playLabel.textContent = "Pause";
+      if (index < 0 || index >= steps.length - 1) index = 0;
+      runStep(index, true);
+    }
+
+    playBtn.addEventListener("click", () => (playing ? pause() : play()));
+    prevBtn.addEventListener("click", () => {
+      playing = false;
+      playIcon.textContent = "▶";
+      playLabel.textContent = "Resume";
+      index = Math.max(0, index - 1);
+      runStep(index, false);
+    });
+    nextBtn.addEventListener("click", () => {
+      playing = false;
+      playIcon.textContent = "▶";
+      playLabel.textContent = "Resume";
+      index = Math.min(steps.length - 1, index + 1);
+      runStep(index, false);
+    });
+    muteBtn.addEventListener("click", () => {
+      muted = !muted;
+      if (muted) {
+        stopAllAudio();
+        muteBtn.textContent = "🔇 Muted";
+      } else {
+        muteBtn.textContent = "🔊 Sound on";
+      }
+    });
+  })();
+</script>

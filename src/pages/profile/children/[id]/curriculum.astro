@@ -1,0 +1,266 @@
+---
+import BaseLayout from "../../../../layouts/BaseLayout.astro";
+import { effectiveSchoolStartDate, fetchChild, gradeLabel, inputClass } from "../../../../lib/family";
+import {
+  FALL_DAYS,
+  getKindergartenSchedule,
+  TOTAL_SCHOOL_DAYS,
+} from "../../../../lib/kindergarten-curriculum";
+import { subjectLabel, type ChildLesson } from "../../../../lib/lessons";
+
+export const prerender = false;
+
+const { supabase, user } = Astro.locals;
+if (!user) return Astro.redirect(`/login?next=${encodeURIComponent(Astro.url.pathname + Astro.url.search)}`);
+
+const { id } = Astro.params;
+const child = id ? await fetchChild(supabase, id, user.id) : null;
+if (!child) return Astro.redirect("/profile#children");
+
+let message = Astro.url.searchParams.get("message") ?? "";
+let error = "";
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const nextStart = String(form.get("school_start_date") ?? "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(nextStart)) {
+    error = "Please select a valid first day of school.";
+  } else {
+    const { error: updateError } = await supabase
+      .from("children")
+      .update({ school_start_date: nextStart, updated_at: new Date().toISOString() })
+      .eq("id", child.id)
+      .eq("parent_id", user.id);
+
+    if (updateError) {
+      if (updateError.message.includes("school_start_date")) {
+        error = "Run supabase/migrations/0004_school_start_date.sql in the Supabase SQL Editor to save custom school start dates.";
+      } else {
+        error = updateError.message;
+      }
+    } else {
+      return Astro.redirect(
+        `/profile/children/${child.id}/curriculum?message=${encodeURIComponent(`Updated first day of school to ${nextStart}. All 180 days rescheduled!`)}`,
+      );
+    }
+  }
+}
+
+const schoolStartDate = effectiveSchoolStartDate(child);
+const schedule = getKindergartenSchedule(schoolStartDate);
+
+const semesterParam = Astro.url.searchParams.get("semester") === "spring" ? "spring" : "fall";
+const visibleDays = schedule.days.filter((d) => d.semester === semesterParam);
+
+// Fetch all saved completion records across the child's school year
+const { data: savedLessonsData } = await supabase
+  .from("child_lessons")
+  .select("id, child_id, lesson_date, subject, title, notes, status")
+  .eq("child_id", child.id)
+  .gte("lesson_date", schedule.fallStartDate)
+  .lte("lesson_date", schedule.springEndDate)
+  .overrideTypes<ChildLesson[], { merge: false }>();
+
+const savedLessons = savedLessonsData ?? [];
+const savedByDateSubject = new Map<string, ChildLesson>();
+for (const l of savedLessons) {
+  savedByDateSubject.set(`${l.lesson_date}::${l.subject}`, l);
+}
+
+const totalLessons = TOTAL_SCHOOL_DAYS * 4;
+const completedLessonsCount = savedLessons.filter((l) => l.status === "completed").length;
+const completedHours = (completedLessonsCount * 0.25).toFixed(1);
+const yearPct = Math.round((completedLessonsCount / totalLessons) * 100);
+
+// Group visible semester days into 5-day weeks
+const weeks: Array<{ weekNumber: number; days: typeof visibleDays }> = [];
+for (const day of visibleDays) {
+  let group = weeks.find((w) => w.weekNumber === day.weekNumber);
+  if (!group) {
+    group = { weekNumber: day.weekNumber, days: [] };
+    weeks.push(group);
+  }
+  group.days.push(day);
+}
+
+const fmtDate = (iso: string) =>
+  new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+---
+
+<BaseLayout title={`${child.name}'s 180-Day Curriculum`}>
+  <section class="max-w-6xl mx-auto px-4 sm:px-6 py-10 space-y-6">
+    <!-- Top Header -->
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <a
+          href={`/profile/children/${child.id}/calendar?month=${schedule.fallStartDate.slice(0, 7)}&day=${schedule.fallStartDate}`}
+          class="text-sm font-medium text-emerald-700 hover:underline"
+        >
+          ← Back to {child.name}'s calendar
+        </a>
+        <h1 class="mt-2 text-2xl sm:text-3xl font-bold text-stone-900">
+          {child.name}'s 180-Day / 180-Hour Kindergarten Plan
+        </h1>
+        <p class="mt-1 text-sm text-stone-600">
+          {gradeLabel(child.grade)} · Fall ({FALL_DAYS} days) &amp; Spring ({TOTAL_SCHOOL_DAYS - FALL_DAYS} days) · 1 hour/day split across 4 foundational subjects
+        </p>
+      </div>
+
+      <form method="POST" class="flex flex-wrap items-end gap-2 rounded-2xl border border-stone-200 bg-white p-3.5 shadow-sm">
+        <label class="block">
+          <span class="block text-xs font-semibold text-stone-600 mb-1">First day of school</span>
+          <input name="school_start_date" type="date" required value={schoolStartDate} class={`${inputClass} !py-1.5 text-sm`} />
+        </label>
+        <button type="submit" class="rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800 transition">
+          Update schedule
+        </button>
+      </form>
+    </div>
+
+    {message && (
+      <p class="rounded-lg bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-sm text-emerald-800">{message}</p>
+    )}
+    {error && (
+      <p class="rounded-lg bg-red-50 border border-red-200 px-3.5 py-2.5 text-sm text-red-700">{error}</p>
+    )}
+
+    <!-- Yearly Overview Cards -->
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-wide text-stone-500">Year Progress</p>
+        <p class="mt-1 text-2xl font-bold text-stone-900">{completedHours} / 180 hrs</p>
+        <div class="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-stone-100">
+          <div class="h-full rounded-full bg-emerald-600" style={`width: ${yearPct}%`} />
+        </div>
+        <p class="mt-1.5 text-xs text-stone-500">{completedLessonsCount} of {totalLessons} daily lessons done ({yearPct}%)</p>
+      </div>
+
+      <div class="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-wide text-emerald-700">Fall Semester · 90 Days</p>
+        <p class="mt-1 text-sm font-bold text-stone-900">{fmtDate(schedule.fallStartDate)}</p>
+        <p class="text-xs text-stone-500">through {fmtDate(schedule.fallEndDate)}</p>
+        <p class="mt-2 text-xs text-stone-600">Alphabet A–Z, Numbers 0–20, Shapes, Arabic Alif–Ya, Short Surahs</p>
+      </div>
+
+      <div class="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-wide text-amber-700">Spring Semester · 90 Days</p>
+        <p class="mt-1 text-sm font-bold text-stone-900">{fmtDate(schedule.springStartDate)}</p>
+        <p class="text-xs text-stone-500">through {fmtDate(schedule.springEndDate)}</p>
+        <p class="mt-2 text-xs text-stone-600">CVC Blending &amp; Sight Words, Addition &amp; Subtraction, Arabic Vowels &amp; Words</p>
+      </div>
+
+      <div class="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-wide text-stone-500">Daily 1-Hour Split</p>
+        <ul class="mt-1.5 space-y-1 text-xs text-stone-700">
+          <li><strong>15m</strong> English (Reading &amp; Phonics)</li>
+          <li><strong>15m</strong> Math (Numbers, Shapes, Ops)</li>
+          <li><strong>15m</strong> Arabic (Letters &amp; Vowels)</li>
+          <li><strong>15m</strong> Quran, Islamic Studies, Science &amp; Art</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Semester Tabs -->
+    <div class="flex items-center gap-2 border-b border-stone-200 pb-3">
+      <a
+        href={`/profile/children/${child.id}/curriculum?semester=fall`}
+        class:list={[
+          "rounded-xl px-4 py-2 text-sm font-semibold transition",
+          semesterParam === "fall"
+            ? "bg-emerald-700 text-white shadow-sm"
+            : "bg-white border border-stone-200 text-stone-700 hover:bg-stone-50",
+        ]}
+      >
+        Fall Semester (Days 1–90)
+      </a>
+      <a
+        href={`/profile/children/${child.id}/curriculum?semester=spring`}
+        class:list={[
+          "rounded-xl px-4 py-2 text-sm font-semibold transition",
+          semesterParam === "spring"
+            ? "bg-amber-500 text-stone-950 shadow-sm"
+            : "bg-white border border-stone-200 text-stone-700 hover:bg-stone-50",
+        ]}
+      >
+        Spring Semester (Days 91–180)
+      </a>
+    </div>
+
+    <!-- Weekly Schedule List -->
+    <div class="space-y-6">
+      {weeks.map((week) => (
+        <div class="rounded-2xl border border-stone-200 bg-white shadow-sm overflow-hidden">
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-stone-50 px-5 py-3 border-b border-stone-200">
+            <h2 class="font-bold text-stone-900">
+              Week {week.weekNumber}
+              <span class="ml-2 text-xs font-medium text-stone-500">
+                ({fmtDate(week.days[0].date)} – {fmtDate(week.days[week.days.length - 1].date)})
+              </span>
+            </h2>
+            <span class="text-xs font-semibold text-emerald-700">5 hours · 20 lessons</span>
+          </div>
+
+          <div class="divide-y divide-stone-100">
+            {week.days.map((day) => {
+              const dayDone = day.lessons.filter(
+                (l) => savedByDateSubject.get(`${day.date}::${l.subject}`)?.status === "completed",
+              ).length;
+              return (
+                <div class="p-4 sm:px-5 flex flex-col lg:flex-row lg:items-center gap-3">
+                  <div class="lg:w-48 shrink-0">
+                    <a
+                      href={`/profile/children/${child.id}/days/${day.date}`}
+                      class="font-bold text-stone-900 hover:text-emerald-700 hover:underline"
+                    >
+                      Day {day.dayNumber} · {fmtDate(day.date)}
+                    </a>
+                    <p class="text-xs text-stone-500">
+                      {dayDone}/4 completed ·{" "}
+                      <a href={`/profile/children/${child.id}/days/${day.date}`} class="text-emerald-700 font-medium hover:underline">
+                        Open day →
+                      </a>
+                    </p>
+                  </div>
+
+                  <div class="grid flex-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
+                    {day.lessons.map((l) => {
+                      const saved = savedByDateSubject.get(`${day.date}::${l.subject}`);
+                      const targetId = saved?.id ?? l.id;
+                      const done = saved?.status === "completed";
+                      return (
+                        <a
+                          href={`/profile/children/${child.id}/lessons/${targetId}`}
+                          class:list={[
+                            "rounded-xl border px-3 py-2 text-xs transition hover:border-emerald-500",
+                            done
+                              ? "border-emerald-200 bg-emerald-50/60 text-emerald-900"
+                              : "border-stone-200 bg-white text-stone-800 hover:bg-stone-50",
+                          ]}
+                        >
+                          <div class="flex items-center justify-between gap-1">
+                            <span class="font-bold uppercase tracking-wide text-[10px] text-emerald-700">
+                              {subjectLabel(l.subject)} · {l.minutes}m
+                            </span>
+                            {done && <span class="text-emerald-700 font-bold">✓</span>}
+                          </div>
+                          <p class:list={["mt-0.5 font-medium line-clamp-2", done && "line-through text-stone-500"]}>
+                            {l.title.replace(/^[^:]+:\s*/, "")}
+                          </p>
+                        </a>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </div>
+  </section>
+</BaseLayout>

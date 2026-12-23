@@ -1,6 +1,14 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
-import { GRADES, gradeLabel, inputClass, readChildForm, type Child } from "../lib/family";
+import {
+  effectiveSchoolStartDate,
+  fetchChildren,
+  GRADES,
+  gradeLabel,
+  inputClass,
+  readChildForm,
+} from "../lib/family";
+import { DEFAULT_SCHOOL_START_DATE } from "../lib/kindergarten-curriculum";
 
 export const prerender = false;
 
@@ -32,11 +40,25 @@ if (Astro.request.method === "POST") {
     if ("error" in result) {
       childError = result.error ?? "";
     } else {
-      const { error: insertError } = await supabase
+      let { error: insertError } = await supabase
         .from("children")
         .insert({ ...result.values, parent_id: user.id });
+
+      // Graceful fallback if 0004_school_start_date.sql hasn't been run in Supabase yet
+      if (insertError && insertError.message.includes("school_start_date")) {
+        const { school_start_date: _ignored, ...legacyValues } = result.values;
+        const retry = await supabase
+          .from("children")
+          .insert({ ...legacyValues, parent_id: user.id });
+        insertError = retry.error;
+      }
+
       if (insertError) childError = insertError.message;
-      else return Astro.redirect(`/profile?message=${encodeURIComponent(`${result.values.name} was added.`)}#children`);
+      else {
+        return Astro.redirect(
+          `/profile?message=${encodeURIComponent(`${result.values.name} was added with a 180-day curriculum starting ${result.values.school_start_date}.`)}#children`,
+        );
+      }
     }
   } else {
     const role = String(form.get("role") ?? "parent");
@@ -53,9 +75,9 @@ if (Astro.request.method === "POST") {
   }
 }
 
-const [{ data: profileData }, { data: childrenData }] = await Promise.all([
+const [{ data: profileData }, children] = await Promise.all([
   supabase.from("profiles").select("full_name, role, location, grades").eq("id", user.id).maybeSingle<Profile>(),
-  supabase.from("children").select("id, name, grade, birth_date, notes").order("created_at").overrideTypes<Child[], { merge: false }>(),
+  fetchChildren(supabase),
 ]);
 
 const profile: Profile = profileData ?? {
@@ -64,7 +86,12 @@ const profile: Profile = profileData ?? {
   location: null,
   grades: [],
 };
-const children = childrenData ?? [];
+
+const defaultStartDate =
+  typeof user.user_metadata?.school_start_date === "string" &&
+  /^\d{4}-\d{2}-\d{2}$/.test(user.user_metadata.school_start_date)
+    ? user.user_metadata.school_start_date
+    : DEFAULT_SCHOOL_START_DATE;
 
 const ageFrom = (birthDate: string | null) => {
   if (!birthDate) return null;
@@ -92,17 +119,23 @@ const ageFrom = (birthDate: string | null) => {
           {children.map((child) => {
             const age = ageFrom(child.birth_date);
             return (
-              <li class="flex items-center gap-4 rounded-xl border border-stone-200 p-4">
-                <span class="w-12 h-12 shrink-0 rounded-full bg-emerald-100 text-emerald-800 font-bold text-lg flex items-center justify-center">
-                  {child.name.charAt(0).toUpperCase()}
-                </span>
-                <div class="min-w-0 flex-1">
-                  <p class="font-semibold text-stone-900 truncate">{child.name}</p>
-                  <p class="text-sm text-stone-600">
-                    {gradeLabel(child.grade)}{age !== null && ` · Age ${age}`}
-                  </p>
-                </div>
-                <a href={`/profile/children/${child.id}`} class="text-sm font-medium text-emerald-700 hover:underline">
+              <li class="flex items-center gap-3 rounded-xl border border-stone-200 p-4 transition hover:border-emerald-500 hover:bg-emerald-50/40">
+                <a href={`/profile/children/${child.id}/calendar`} class="flex min-w-0 flex-1 items-center gap-4">
+                  <span class="w-12 h-12 shrink-0 rounded-full bg-emerald-100 text-emerald-800 font-bold text-lg flex items-center justify-center">
+                    {child.name.charAt(0).toUpperCase()}
+                  </span>
+                  <div class="min-w-0 flex-1">
+                    <p class="font-semibold text-stone-900 truncate">{child.name}</p>
+                    <p class="text-sm text-stone-600">
+                      {gradeLabel(child.grade)}{age !== null && ` · Age ${age}`}
+                    </p>
+                    <p class="mt-0.5 text-xs text-stone-500">
+                      180-day plan starts {effectiveSchoolStartDate(child)}
+                    </p>
+                    <p class="mt-0.5 text-xs font-medium text-emerald-700">Open calendar →</p>
+                  </div>
+                </a>
+                <a href={`/profile/children/${child.id}`} class="shrink-0 text-sm font-medium text-stone-500 hover:text-emerald-700 hover:underline">
                   Edit
                 </a>
               </li>
@@ -121,7 +154,7 @@ const ageFrom = (birthDate: string | null) => {
         {childError && (
           <p class="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">{childError}</p>
         )}
-        <div class="grid gap-4 sm:grid-cols-3">
+        <div class="grid gap-4 sm:grid-cols-2">
           <label class="block">
             <span class="block text-sm font-medium text-stone-700 mb-1">Name</span>
             <input name="name" type="text" required maxlength="80" class={inputClass} />
@@ -132,6 +165,11 @@ const ageFrom = (birthDate: string | null) => {
               <option value="" disabled selected>Choose…</option>
               {GRADES.map((g) => <option value={g.value}>{g.label}</option>)}
             </select>
+          </label>
+          <label class="block">
+            <span class="block text-sm font-medium text-stone-700 mb-1">First day of school</span>
+            <input name="school_start_date" type="date" required value={defaultStartDate} class={inputClass} />
+            <span class="block text-xs text-stone-500 mt-1">Automatically builds a 180-day Fall &amp; Spring schedule starting this day.</span>
           </label>
           <label class="block">
             <span class="block text-sm font-medium text-stone-700 mb-1">Birthday (optional)</span>

@@ -1,0 +1,390 @@
+---
+import BaseLayout from "../../../../../layouts/BaseLayout.astro";
+import { effectiveSchoolStartDate, fetchChild, gradeLabel, inputClass } from "../../../../../lib/family";
+import { getScheduledDay } from "../../../../../lib/kindergarten-curriculum";
+import {
+  formatIsoDate,
+  isIsoDate,
+  isStarterLessonId,
+  LESSON_STATUSES,
+  mergeWithStarterLessons,
+  readLessonForm,
+  resolveVirtualLesson,
+  statusInfo,
+  SUBJECTS,
+  subjectLabel,
+  type ChildLesson,
+  type LessonStatus,
+} from "../../../../../lib/lessons";
+
+export const prerender = false;
+
+const { supabase, user } = Astro.locals;
+if (!user) return Astro.redirect(`/login?next=${encodeURIComponent(Astro.url.pathname + Astro.url.search)}`);
+
+const { id, date } = Astro.params;
+if (!date || !isIsoDate(date)) return Astro.redirect(`/profile/children/${id}/calendar`);
+
+const child = id ? await fetchChild(supabase, id, user.id) : null;
+if (!child) return Astro.redirect("/profile#children");
+
+const schoolStartDate = effectiveSchoolStartDate(child);
+const scheduledDay = getScheduledDay(date, schoolStartDate);
+
+const monthParam = date.slice(0, 7);
+const currentDate = new Date(`${date}T12:00:00`);
+const prevDate = new Date(currentDate);
+prevDate.setDate(prevDate.getDate() - 1);
+const nextDate = new Date(currentDate);
+nextDate.setDate(nextDate.getDate() + 1);
+const prevDateStr = formatIsoDate(prevDate);
+const nextDateStr = formatIsoDate(nextDate);
+
+const dateHeading = currentDate.toLocaleDateString("en-US", {
+  weekday: "long",
+  month: "long",
+  day: "numeric",
+  year: "numeric",
+});
+
+let error = "";
+let message = Astro.url.searchParams.get("message") ?? "";
+let tableMissing = false;
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const intent = String(form.get("intent") ?? "");
+
+  if (intent === "add_lesson") {
+    form.set("lesson_date", date);
+    const result = readLessonForm(form);
+    if ("error" in result) {
+      error = result.error ?? "";
+    } else {
+      const { error: insertError } = await supabase.from("child_lessons").insert({
+        ...result.values,
+        child_id: child.id,
+        parent_id: user.id,
+        status: "planned",
+      });
+      if (insertError) {
+        error = insertError.message;
+        if (insertError.message.includes("child_lessons")) tableMissing = true;
+      } else {
+        return Astro.redirect(
+          `/profile/children/${child.id}/days/${date}?message=${encodeURIComponent("Class added for today.")}`,
+        );
+      }
+    }
+  } else if (intent === "set_status") {
+    const lessonId = String(form.get("lesson_id") ?? "");
+    const status = String(form.get("status") ?? "planned") as LessonStatus;
+    const validStatus = LESSON_STATUSES.some((s) => s.value === status) ? status : "planned";
+    if (isStarterLessonId(lessonId)) {
+      const starter = resolveVirtualLesson(lessonId, schoolStartDate);
+      if (starter) {
+        const { data: inserted, error: insertError } = await supabase
+          .from("child_lessons")
+          .insert({
+            child_id: child.id,
+            parent_id: user.id,
+            lesson_date: starter.lesson_date,
+            subject: starter.subject,
+            title: starter.title,
+            notes: starter.notes,
+            status: validStatus,
+          })
+          .select("id")
+          .single();
+        if (insertError) error = insertError.message;
+        else if (validStatus === "in_progress" && inserted?.id) {
+          return Astro.redirect(`/profile/children/${child.id}/lessons/${inserted.id}`);
+        } else {
+          return Astro.redirect(`/profile/children/${child.id}/days/${date}`);
+        }
+      }
+    } else {
+      const { error: updateError } = await supabase
+        .from("child_lessons")
+        .update({ status: validStatus, updated_at: new Date().toISOString() })
+        .eq("id", lessonId)
+        .eq("child_id", child.id)
+        .eq("parent_id", user.id);
+      if (updateError) error = updateError.message;
+      else return Astro.redirect(`/profile/children/${child.id}/days/${date}`);
+    }
+  } else if (intent === "delete_lesson") {
+    const lessonId = String(form.get("lesson_id") ?? "");
+    const { error: deleteError } = await supabase
+      .from("child_lessons")
+      .delete()
+      .eq("id", lessonId)
+      .eq("child_id", child.id)
+      .eq("parent_id", user.id);
+    if (deleteError) error = deleteError.message;
+    else {
+      return Astro.redirect(
+        `/profile/children/${child.id}/days/${date}?message=${encodeURIComponent("Class removed.")}`,
+      );
+    }
+  }
+}
+
+const { data: lessonsData, error: fetchError } = await supabase
+  .from("child_lessons")
+  .select("id, child_id, lesson_date, subject, title, notes, status")
+  .eq("child_id", child.id)
+  .eq("lesson_date", date)
+  .order("created_at")
+  .overrideTypes<ChildLesson[], { merge: false }>();
+
+if (fetchError) {
+  if (!error) error = fetchError.message;
+  if (fetchError.message.includes("child_lessons")) tableMissing = true;
+}
+
+const lessons = mergeWithStarterLessons(child.id, lessonsData ?? [], {
+  date,
+  startIso: schoolStartDate,
+});
+const total = lessons.length;
+const completedCount = lessons.filter((l) => l.status === "completed").length;
+const remainingCount = total - completedCount;
+const pct = total > 0 ? Math.round((completedCount / total) * 100) : 0;
+
+const remainingLessons = lessons.filter((l) => l.status !== "completed");
+const completedLessons = lessons.filter((l) => l.status === "completed");
+---
+
+<BaseLayout title={`${child.name} — ${dateHeading}`}>
+  <section class="max-w-4xl mx-auto px-4 sm:px-6 py-10 space-y-6">
+    <!-- Top Navigation -->
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <a
+        href={`/profile/children/${child.id}/calendar?month=${monthParam}&day=${date}`}
+        class="text-sm font-medium text-emerald-700 hover:underline"
+      >
+        ← Back to {child.name}'s calendar
+      </a>
+      <div class="flex items-center gap-2">
+        <a
+          href={`/profile/children/${child.id}/days/${prevDateStr}`}
+          class="rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-sm font-medium text-stone-700 hover:bg-stone-50"
+        >
+          ← Previous day
+        </a>
+        <a
+          href={`/profile/children/${child.id}/days/${nextDateStr}`}
+          class="rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-sm font-medium text-stone-700 hover:bg-stone-50"
+        >
+          Next day →
+        </a>
+      </div>
+    </div>
+
+    <!-- Header & Daily Progress -->
+    <div class="bg-white rounded-2xl border border-stone-200 shadow-sm p-6 sm:p-8 space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <span class="w-12 h-12 shrink-0 rounded-full bg-emerald-100 text-emerald-800 font-bold text-lg flex items-center justify-center">
+            {child.name.charAt(0).toUpperCase()}
+          </span>
+          <div>
+            <h1 class="text-2xl font-bold text-stone-900">{dateHeading}</h1>
+            <p class="text-sm text-stone-600">
+              {child.name} · {gradeLabel(child.grade)}
+              {scheduledDay && (
+                <span class="ml-1.5 inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+                  {scheduledDay.semester === "fall" ? "Fall Semester" : "Spring Semester"} · Day {scheduledDay.dayNumber} of 180 (Week {scheduledDay.weekNumber}) · 1 hr
+                </span>
+              )}
+            </p>
+          </div>
+        </div>
+        <div class="text-right">
+          <p class="text-2xl font-bold text-emerald-700">{pct}%</p>
+          <p class="text-xs text-stone-500">
+            {total === 0 ? "No classes yet" : `${completedCount} of ${total} completed`}
+          </p>
+        </div>
+      </div>
+
+      <div class="h-3 w-full overflow-hidden rounded-full bg-stone-100">
+        <div class="h-full rounded-full bg-emerald-600 transition-all" style={`width: ${pct}%`} />
+      </div>
+
+      {total > 0 && (
+        <div class="flex flex-wrap gap-4 text-sm text-stone-600">
+          <span><strong class="text-stone-900">{remainingCount}</strong> to complete</span>
+          <span><strong class="text-emerald-700">{completedCount}</strong> completed</span>
+        </div>
+      )}
+    </div>
+
+    {message && (
+      <p class="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 text-sm text-emerald-800">{message}</p>
+    )}
+    {error && (
+      <div class="rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700 space-y-1">
+        <p class="font-medium">{error}</p>
+        {tableMissing && (
+          <p class="text-red-600">
+            Run <code>supabase/migrations/0003_child_lessons.sql</code> in the Supabase SQL Editor to enable saving classes.
+          </p>
+        )}
+      </div>
+    )}
+
+    <!-- Classes to Complete -->
+    <div class="space-y-4">
+      <h2 class="text-lg font-bold text-stone-900">
+        Classes to complete
+        {remainingCount > 0 && (
+          <span class="ml-2 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+            {remainingCount} left
+          </span>
+        )}
+      </h2>
+
+      {lessons.length === 0 ? (
+        <div class="rounded-2xl border border-dashed border-stone-300 bg-white p-8 text-center text-sm text-stone-500">
+          No classes scheduled for this day yet. Add a class below to get started.
+        </div>
+      ) : remainingLessons.length === 0 ? (
+        <div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-center text-sm font-medium text-emerald-800">
+          All classes for this day are complete! MashaAllah.
+        </div>
+      ) : (
+        <ul class="grid gap-4 sm:grid-cols-2">
+          {remainingLessons.map((lesson) => {
+            const info = statusInfo(lesson.status);
+            return (
+              <li class="bg-white rounded-2xl border border-stone-200 shadow-sm p-5 flex flex-col justify-between gap-4 transition hover:border-emerald-500">
+                <a href={`/profile/children/${child.id}/lessons/${lesson.id}`} class="block space-y-2 group">
+                  <div class="flex items-start justify-between gap-2">
+                    <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+                      {subjectLabel(lesson.subject)}
+                    </span>
+                    <span class={`rounded-full px-2.5 py-0.5 text-xs font-medium ${info.badge}`}>
+                      {info.label}
+                    </span>
+                  </div>
+                  <h3 class="text-lg font-semibold text-stone-900 group-hover:text-emerald-700 transition">{lesson.title}</h3>
+                  {lesson.notes && (
+                    <p class="text-sm text-stone-600 whitespace-pre-line line-clamp-3">{lesson.notes}</p>
+                  )}
+                  <p class="text-xs font-semibold text-emerald-700 pt-1">Open lesson →</p>
+                </a>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-stone-100">
+                  <div class="flex items-center gap-2">
+                    {lesson.status === "planned" && (
+                      <form method="POST">
+                        <input type="hidden" name="intent" value="set_status" />
+                        <input type="hidden" name="lesson_id" value={lesson.id} />
+                        <input type="hidden" name="status" value="in_progress" />
+                        <button type="submit" class="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 transition">
+                          Start class
+                        </button>
+                      </form>
+                    )}
+                    <form method="POST">
+                      <input type="hidden" name="intent" value="set_status" />
+                      <input type="hidden" name="lesson_id" value={lesson.id} />
+                      <input type="hidden" name="status" value="completed" />
+                      <button type="submit" class="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 transition">
+                        Mark complete
+                      </button>
+                    </form>
+                  </div>
+                  {!isStarterLessonId(lesson.id) && (
+                    <form method="POST" onsubmit="return confirm('Remove this class?');">
+                      <input type="hidden" name="intent" value="delete_lesson" />
+                      <input type="hidden" name="lesson_id" value={lesson.id} />
+                      <button type="submit" class="text-xs font-medium text-red-600 hover:underline">
+                        Remove
+                      </button>
+                    </form>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+
+    <!-- Completed Classes -->
+    {completedLessons.length > 0 && (
+      <div class="space-y-3">
+        <h2 class="text-lg font-bold text-stone-900">Completed ({completedCount})</h2>
+        <ul class="grid gap-3 sm:grid-cols-2">
+          {completedLessons.map((lesson) => (
+            <li class="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 flex flex-col justify-between gap-3 transition hover:border-emerald-400">
+              <a href={`/profile/children/${child.id}/lessons/${lesson.id}`} class="block group">
+                <div class="flex items-start justify-between gap-2">
+                  <span class="text-xs font-semibold uppercase tracking-wide text-emerald-800">
+                    {subjectLabel(lesson.subject)}
+                  </span>
+                  <span class="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                    Completed
+                  </span>
+                </div>
+                <p class="mt-1 font-medium text-stone-700 line-through group-hover:text-emerald-800">{lesson.title}</p>
+                {lesson.notes && <p class="mt-1 text-xs text-stone-500 whitespace-pre-line line-clamp-2">{lesson.notes}</p>}
+                <p class="mt-1 text-xs font-semibold text-emerald-700">Open lesson →</p>
+              </a>
+              <div class="flex items-center justify-between pt-2 border-t border-emerald-200/70">
+                <form method="POST">
+                  <input type="hidden" name="intent" value="set_status" />
+                  <input type="hidden" name="lesson_id" value={lesson.id} />
+                  <input type="hidden" name="status" value="planned" />
+                  <button type="submit" class="text-xs font-medium text-emerald-800 hover:underline">
+                    Move back to planned
+                  </button>
+                </form>
+                <form method="POST" onsubmit="return confirm('Remove this class?');">
+                  <input type="hidden" name="intent" value="delete_lesson" />
+                  <input type="hidden" name="lesson_id" value={lesson.id} />
+                  <button type="submit" class="text-xs font-medium text-red-600 hover:underline">
+                    Remove
+                  </button>
+                </form>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    )}
+
+    <!-- Add a Class Form -->
+    <div class="bg-white rounded-2xl border border-stone-200 shadow-sm p-6 sm:p-8">
+      <h2 class="text-lg font-bold text-stone-900">Add a class for this day</h2>
+      <form method="POST" class="mt-4 space-y-4">
+        <input type="hidden" name="intent" value="add_lesson" />
+        <div class="grid gap-4 sm:grid-cols-2">
+          <label class="block">
+            <span class="block text-sm font-medium text-stone-700 mb-1">Subject</span>
+            <select name="subject" class={inputClass}>
+              {SUBJECTS.map((s) => <option value={s.value}>{s.label}</option>)}
+            </select>
+          </label>
+          <label class="block">
+            <span class="block text-sm font-medium text-stone-700 mb-1">Class / lesson title</span>
+            <input name="title" type="text" required maxlength="140" placeholder="e.g., Surah Al-Fatihah review" class={inputClass} />
+          </label>
+        </div>
+        <label class="block">
+          <span class="block text-sm font-medium text-stone-700 mb-1">Notes or links (optional)</span>
+          <textarea name="notes" rows="2" placeholder="Worksheet page, video link, reminders…" class={inputClass}></textarea>
+        </label>
+        <button
+          type="submit"
+          class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800 transition"
+        >
+          Add class
+        </button>
+      </form>
+    </div>
+  </section>
+</BaseLayout>

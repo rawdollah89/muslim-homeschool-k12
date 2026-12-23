@@ -1,0 +1,327 @@
+---
+import BaseLayout from "../../../../../layouts/BaseLayout.astro";
+import KindergartenNumbersLesson from "../../../../../components/KindergartenNumbersLesson.astro";
+import { effectiveSchoolStartDate, fetchChild, gradeLabel, inputClass } from "../../../../../lib/family";
+import { buildInteractiveStepsForLesson } from "../../../../../lib/kindergarten-curriculum";
+import {
+  extractVideoEmbed,
+  isStarterLessonId,
+  LESSON_STATUSES,
+  resolveVirtualLesson,
+  statusInfo,
+  SUBJECTS,
+  subjectLabel,
+  type ChildLesson,
+  type LessonStatus,
+} from "../../../../../lib/lessons";
+
+export const prerender = false;
+
+const { supabase, user } = Astro.locals;
+if (!user) return Astro.redirect(`/login?next=${encodeURIComponent(Astro.url.pathname + Astro.url.search)}`);
+
+const { id, lessonId } = Astro.params;
+if (!lessonId) return Astro.redirect(`/profile/children/${id}/calendar`);
+
+const child = id ? await fetchChild(supabase, id, user.id) : null;
+if (!child) return Astro.redirect("/profile#children");
+
+const schoolStartDate = effectiveSchoolStartDate(child);
+const isStarter = isStarterLessonId(lessonId);
+const starterTemplate = isStarter ? resolveVirtualLesson(lessonId, schoolStartDate) : undefined;
+
+let error = "";
+let message = Astro.url.searchParams.get("message") ?? "";
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const intent = String(form.get("intent") ?? "");
+
+  if (intent === "set_status") {
+    const status = String(form.get("status") ?? "planned") as LessonStatus;
+    const validStatus = LESSON_STATUSES.some((s) => s.value === status) ? status : "planned";
+
+    if (starterTemplate) {
+      const { data: inserted, error: insertError } = await supabase
+        .from("child_lessons")
+        .insert({
+          child_id: child.id,
+          parent_id: user.id,
+          lesson_date: starterTemplate.lesson_date,
+          subject: starterTemplate.subject,
+          title: starterTemplate.title,
+          notes: starterTemplate.notes,
+          status: validStatus,
+        })
+        .select("id")
+        .single();
+      if (insertError) error = insertError.message;
+      else {
+        return Astro.redirect(
+          `/profile/children/${child.id}/lessons/${inserted.id}?message=${encodeURIComponent(
+            validStatus === "completed" ? "Lesson marked complete!" : "Lesson started!",
+          )}`,
+        );
+      }
+    } else {
+      const { error: updateError } = await supabase
+        .from("child_lessons")
+        .update({ status: validStatus, updated_at: new Date().toISOString() })
+        .eq("id", lessonId)
+        .eq("child_id", child.id)
+        .eq("parent_id", user.id);
+      if (updateError) error = updateError.message;
+      else {
+        return Astro.redirect(
+          `/profile/children/${child.id}/lessons/${lessonId}?message=${encodeURIComponent(
+            validStatus === "completed" ? "Lesson marked complete!" : "Lesson status updated.",
+          )}`,
+        );
+      }
+    }
+  } else if (intent === "update_lesson") {
+    const title = String(form.get("title") ?? "").trim().slice(0, 140);
+    const subject = String(form.get("subject") ?? "other");
+    const notes = String(form.get("notes") ?? "").trim() || null;
+
+    if (!title) {
+      error = "Please enter a lesson title.";
+    } else if (starterTemplate) {
+      const { data: inserted, error: insertError } = await supabase
+        .from("child_lessons")
+        .insert({
+          child_id: child.id,
+          parent_id: user.id,
+          lesson_date: starterTemplate.lesson_date,
+          subject: SUBJECTS.some((s) => s.value === subject) ? subject : starterTemplate.subject,
+          title,
+          notes,
+          status: "in_progress",
+        })
+        .select("id")
+        .single();
+      if (insertError) error = insertError.message;
+      else {
+        return Astro.redirect(
+          `/profile/children/${child.id}/lessons/${inserted.id}?message=${encodeURIComponent("Lesson saved.")}`,
+        );
+      }
+    } else {
+      const { error: updateError } = await supabase
+        .from("child_lessons")
+        .update({
+          title,
+          subject: SUBJECTS.some((s) => s.value === subject) ? subject : "other",
+          notes,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", lessonId)
+        .eq("child_id", child.id)
+        .eq("parent_id", user.id);
+      if (updateError) error = updateError.message;
+      else {
+        return Astro.redirect(
+          `/profile/children/${child.id}/lessons/${lessonId}?message=${encodeURIComponent("Lesson saved.")}`,
+        );
+      }
+    }
+  } else if (intent === "delete_lesson" && !isStarter) {
+    const lessonDate = String(form.get("lesson_date") ?? "");
+    const { error: deleteError } = await supabase
+      .from("child_lessons")
+      .delete()
+      .eq("id", lessonId)
+      .eq("child_id", child.id)
+      .eq("parent_id", user.id);
+    if (deleteError) error = deleteError.message;
+    else {
+      const dest = /^\d{4}-\d{2}-\d{2}$/.test(lessonDate)
+        ? `/profile/children/${child.id}/days/${lessonDate}?message=${encodeURIComponent("Class removed.")}`
+        : `/profile/children/${child.id}/calendar`;
+      return Astro.redirect(dest);
+    }
+  }
+}
+
+let lesson: ChildLesson | null = null;
+if (starterTemplate) {
+  lesson = { ...starterTemplate, child_id: child.id };
+} else {
+  const { data } = await supabase
+    .from("child_lessons")
+    .select("id, child_id, lesson_date, subject, title, notes, status")
+    .eq("id", lessonId)
+    .eq("child_id", child.id)
+    .eq("parent_id", user.id)
+    .maybeSingle<ChildLesson>();
+  lesson = data;
+}
+
+if (!lesson) return Astro.redirect(`/profile/children/${child.id}/calendar`);
+
+const info = statusInfo(lesson.status);
+const monthParam = lesson.lesson_date.slice(0, 7);
+const dateHeading = new Date(`${lesson.lesson_date}T12:00:00`).toLocaleDateString("en-US", {
+  weekday: "long",
+  month: "long",
+  day: "numeric",
+  year: "numeric",
+});
+const videoEmbed = extractVideoEmbed(lesson.notes);
+const interactiveEpisode = buildInteractiveStepsForLesson(lesson, schoolStartDate);
+---
+
+<BaseLayout title={`${lesson.title} — ${child.name}`}>
+  <section class="max-w-3xl mx-auto px-4 sm:px-6 py-10 space-y-6">
+    <!-- Top Navigation -->
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <a
+        href={`/profile/children/${child.id}/days/${lesson.lesson_date}`}
+        class="text-sm font-medium text-emerald-700 hover:underline"
+      >
+        ← Back to {dateHeading}
+      </a>
+      <a
+        href={`/profile/children/${child.id}/calendar?month=${monthParam}&day=${lesson.lesson_date}`}
+        class="text-sm font-medium text-stone-600 hover:text-emerald-700 hover:underline"
+      >
+        View calendar
+      </a>
+    </div>
+
+    {message && (
+      <p class="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 text-sm text-emerald-800">{message}</p>
+    )}
+    {error && (
+      <p class="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">{error}</p>
+    )}
+
+    <!-- Lesson Header & Video Player -->
+    <article class="bg-white rounded-2xl border border-stone-200 shadow-sm p-6 sm:p-8 space-y-6">
+      <div class="space-y-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">
+            {subjectLabel(lesson.subject)}
+          </span>
+          <span class={`rounded-full px-3 py-1 text-xs font-medium ${info.badge}`}>
+            {info.label}
+          </span>
+          <span class="text-xs text-stone-500">· {child.name} ({gradeLabel(child.grade)})</span>
+        </div>
+
+        <h1 class="text-3xl font-bold text-stone-900">{lesson.title}</h1>
+        <p class="text-sm text-stone-500">Scheduled for {dateHeading}</p>
+      </div>
+
+      <!-- Video Section -->
+      {videoEmbed?.kind === "iframe" ? (
+        <div class="overflow-hidden rounded-2xl border border-stone-200 bg-stone-900">
+          <div class="aspect-video w-full">
+            <iframe
+              src={videoEmbed.src}
+              title={lesson.title}
+              class="h-full w-full"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowfullscreen
+            />
+          </div>
+        </div>
+      ) : videoEmbed?.kind === "video" ? (
+        <div class="overflow-hidden rounded-2xl border border-stone-200 bg-stone-900">
+          <video controls class="aspect-video w-full bg-black" src={videoEmbed.src}>
+            Your browser does not support embedded video playback.
+          </video>
+        </div>
+      ) : (
+        <KindergartenNumbersLesson
+          badgeLabel={interactiveEpisode.badgeLabel}
+          skyClass={interactiveEpisode.skyClass}
+          steps={interactiveEpisode.steps}
+          lessonKey={lesson.id}
+        />
+      )}
+
+      <div class="rounded-xl border border-stone-200 bg-stone-50 p-5">
+        <h2 class="text-xs font-semibold uppercase tracking-wide text-stone-500 mb-2">Lesson content &amp; instructions</h2>
+        {lesson.notes ? (
+          <p class="text-stone-800 whitespace-pre-line leading-relaxed">{lesson.notes}</p>
+        ) : (
+          <p class="text-sm text-stone-500">
+            No lesson instructions added yet. Use the form below to add worksheet details, reading pages, links, or activities for this lesson.
+          </p>
+        )}
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-stone-200">
+        <div class="flex flex-wrap items-center gap-2">
+          {lesson.status === "planned" && (
+            <form method="POST">
+              <input type="hidden" name="intent" value="set_status" />
+              <input type="hidden" name="status" value="in_progress" />
+              <button type="submit" class="rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-800 hover:bg-amber-100 transition">
+                Start lesson
+              </button>
+            </form>
+          )}
+          {lesson.status !== "completed" ? (
+            <form method="POST">
+              <input type="hidden" name="intent" value="set_status" />
+              <input type="hidden" name="status" value="completed" />
+              <button type="submit" class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 transition">
+                Mark lesson complete
+              </button>
+            </form>
+          ) : (
+            <form method="POST">
+              <input type="hidden" name="intent" value="set_status" />
+              <input type="hidden" name="status" value="planned" />
+              <button type="submit" class="rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50 transition">
+                Move back to planned
+              </button>
+            </form>
+          )}
+        </div>
+
+        {!isStarter && (
+          <form method="POST" onsubmit="return confirm('Remove this lesson?');">
+            <input type="hidden" name="intent" value="delete_lesson" />
+            <input type="hidden" name="lesson_date" value={lesson.lesson_date} />
+            <button type="submit" class="text-sm font-medium text-red-600 hover:underline">
+              Remove lesson
+            </button>
+          </form>
+        )}
+      </div>
+    </article>
+
+    <!-- Edit Lesson Form -->
+    <div class="bg-white rounded-2xl border border-stone-200 shadow-sm p-6 sm:p-8">
+      <h2 class="text-lg font-bold text-stone-900">Deploy lesson video &amp; content</h2>
+      <form method="POST" class="mt-4 space-y-4">
+        <input type="hidden" name="intent" value="update_lesson" />
+        <div class="grid gap-4 sm:grid-cols-2">
+          <label class="block">
+            <span class="block text-sm font-medium text-stone-700 mb-1">Subject</span>
+            <select name="subject" class={inputClass}>
+              {SUBJECTS.map((s) => <option value={s.value} selected={lesson.subject === s.value}>{s.label}</option>)}
+            </select>
+          </label>
+          <label class="block">
+            <span class="block text-sm font-medium text-stone-700 mb-1">Lesson title</span>
+            <input name="title" type="text" required maxlength="140" value={lesson.title} class={inputClass} />
+          </label>
+        </div>
+        <label class="block">
+          <span class="block text-sm font-medium text-stone-700 mb-1">Video URL &amp; lesson content</span>
+          <textarea name="notes" rows="5" placeholder="Paste a YouTube, Vimeo, or .mp4 link along with objectives, worksheet pages, and practice problems…" class={inputClass}>{lesson.notes ?? ""}</textarea>
+        </label>
+        <button
+          type="submit"
+          class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800 transition"
+        >
+          Save lesson
+        </button>
+      </form>
+    </div>
+  </section>
+</BaseLayout>

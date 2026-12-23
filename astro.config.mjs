@@ -16,6 +16,9 @@ export default defineConfig({
     schema: {
       SUPABASE_URL: envField.string({ context: 'server', access: 'public' }),
       SUPABASE_ANON_KEY: envField.string({ context: 'server', access: 'public' }),
+      OPENAI_API_KEY: envField.string({ context: 'server', access: 'secret', optional: true }),
+      ELEVENLABS_API_KEY: envField.string({ context: 'server', access: 'secret', optional: true }),
+      ELEVENLABS_VOICE_ID: envField.string({ context: 'server', access: 'public', optional: true }),
     },
   },
 

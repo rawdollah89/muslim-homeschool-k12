@@ -1,6 +1,6 @@
 ---
 import BaseLayout from "../../../layouts/BaseLayout.astro";
-import { GRADES, inputClass, readChildForm, type Child } from "../../../lib/family";
+import { effectiveSchoolStartDate, fetchChild, GRADES, inputClass, readChildForm } from "../../../lib/family";
 
 export const prerender = false;
 
@@ -22,30 +22,42 @@ if (Astro.request.method === "POST") {
     if ("error" in result) {
       error = result.error ?? "";
     } else {
-      const { error: updateError } = await supabase
+      let { error: updateError } = await supabase
         .from("children")
         .update({ ...result.values, updated_at: new Date().toISOString() })
         .eq("id", id)
         .eq("parent_id", user.id);
+
+      if (updateError && updateError.message.includes("school_start_date")) {
+        const { school_start_date: _ignored, ...legacyValues } = result.values;
+        const retry = await supabase
+          .from("children")
+          .update({ ...legacyValues, updated_at: new Date().toISOString() })
+          .eq("id", id)
+          .eq("parent_id", user.id);
+        updateError = retry.error;
+        if (!updateError) {
+          error = "Saved profile, but run supabase/migrations/0004_school_start_date.sql in Supabase SQL Editor to persist custom start dates.";
+        }
+      }
+
       if (updateError) error = updateError.message;
-      else return Astro.redirect(`/profile?message=${encodeURIComponent(`${result.values.name}'s profile was saved.`)}#children`);
+      else if (!error) return Astro.redirect(`/profile?message=${encodeURIComponent(`${result.values.name}'s profile was saved.`)}#children`);
     }
   }
 }
 
-const { data: child } = await supabase
-  .from("children")
-  .select("id, name, grade, birth_date, notes")
-  .eq("id", id)
-  .eq("parent_id", user.id)
-  .maybeSingle<Child>();
-
+const child = id ? await fetchChild(supabase, id, user.id) : null;
 if (!child) return Astro.redirect("/profile#children");
+const schoolStartDate = effectiveSchoolStartDate(child);
 ---
 
 <BaseLayout title={`Edit ${child.name}`}>
   <section class="max-w-xl mx-auto px-4 sm:px-6 py-16">
-    <a href="/profile#children" class="text-sm font-medium text-emerald-700 hover:underline">← Back to my profile</a>
+    <div class="flex items-center justify-between gap-4">
+      <a href="/profile#children" class="text-sm font-medium text-emerald-700 hover:underline">← Back to my profile</a>
+      <a href={`/profile/children/${child.id}/calendar`} class="text-sm font-medium text-emerald-700 hover:underline">Open calendar →</a>
+    </div>
 
     <div class="mt-4 bg-white rounded-2xl border border-stone-200 shadow-sm p-8">
       <h1 class="text-2xl font-bold text-stone-900">Edit {child.name}</h1>
@@ -65,6 +77,11 @@ if (!child) return Astro.redirect("/profile#children");
           <select name="grade" required class={inputClass}>
             {GRADES.map((g) => <option value={g.value} selected={child.grade === g.value}>{g.label}</option>)}
           </select>
+        </label>
+        <label class="block">
+          <span class="block text-sm font-medium text-stone-700 mb-1">First day of school</span>
+          <input name="school_start_date" type="date" required value={schoolStartDate} class={inputClass} />
+          <span class="block text-xs text-stone-500 mt-1">Generates your child's 180-day Fall &amp; Spring curriculum starting on this date.</span>
         </label>
         <label class="block">
           <span class="block text-sm font-medium text-stone-700 mb-1">Birthday (optional)</span>
