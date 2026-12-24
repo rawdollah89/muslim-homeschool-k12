@@ -27,7 +27,7 @@ export type InteractiveStep =
       subtitle: string;
       hint: string;
       say: string;
-      cards: Array<{ icon: string; label: string; speak: string; color: string }>;
+      cards: Array<{ icon: string; label: string; speak: string; tapSpeak?: string; color: string }>;
     }
   | {
       type: "quiz";
@@ -38,6 +38,25 @@ export type InteractiveStep =
       correct: string;
       choices: string[];
       emojis: string[];
+      winSay: string;
+    }
+  | {
+      type: "trace";
+      badge: string;
+      word: string;
+      hint: string;
+      letter: string;
+      say: string;
+      winSay: string;
+    }
+  | {
+      type: "hunt";
+      badge: string;
+      word: string;
+      hint: string;
+      letter: string;
+      count: number;
+      say: string;
       winSay: string;
     }
   | {
@@ -942,7 +961,7 @@ export function buildInteractiveStepsForLesson(
           emoji: obj.emoji,
           color: "bg-amber-100 border-amber-300",
           intro: `Look! This is the number ${idx + 1}! Let's count the ${obj.name} together!`,
-          outro: `${idx + 1} ${obj.name}! Yay! MashaAllah, great counting!`,
+          outro: `${idx + 1} ${obj.name}! Yay! Great counting!`,
         })),
         {
           type: "quiz",
@@ -953,7 +972,7 @@ export function buildInteractiveStepsForLesson(
           correct: "3",
           choices: ["1", "3", "2"],
           emojis: ["⭐", "⭐", "⭐"],
-          winSay: "Yaaay! You found number three! You earned a gold star! MashaAllah!",
+          winSay: "Yaaay! You found number three! You earned a gold star!",
         },
         {
           type: "quiz",
@@ -992,8 +1011,83 @@ export function buildInteractiveStepsForLesson(
   if (lesson.subject === "reading") {
     const eng = getEnglishLesson(dayNum ?? 1);
     const targetWord = eng.words[0];
-    const distractorA = ENGLISH_LETTERS[((dayNum ?? 1) + 4) % ENGLISH_LETTERS.length];
-    const distractorB = ENGLISH_LETTERS[((dayNum ?? 1) + 9) % ENGLISH_LETTERS.length];
+    const targetWord2 = eng.words[1] ?? eng.words[0];
+    const targetWord3 = eng.words[2] ?? eng.words[0];
+    const otherLetters = ENGLISH_LETTERS.filter((x) => x.letter !== eng.letter);
+    const pickOther = (offset: number) => otherLetters[((dayNum ?? 1) + offset) % otherLetters.length].letter;
+    const d1 = pickOther(3);
+    const d2 = pickOther(8);
+    const d3 = pickOther(12);
+    const d4 = pickOther(17);
+    const d5 = pickOther(5);
+    const d6 = pickOther(14);
+    const isSingleLetter = /^[A-Z]$/.test(eng.letter);
+    const learningPhrase = isSingleLetter
+      ? `the letter ${eng.letter}`
+      : lesson.title.replace(/^English:\s*/, "");
+    const letterIntroStep: InteractiveStep[] = isSingleLetter
+      ? [
+          {
+            type: "spotlight",
+            badge: `${eng.letter}${eng.letter.toLowerCase()}`,
+            word: `Letter ${eng.letter}`,
+            subtitle: `Big ${eng.letter} & Little ${eng.letter.toLowerCase()}`,
+            hint: `Tap each card to practice big ${eng.letter} and little ${eng.letter.toLowerCase()}!`,
+            say: `This is the letter ${eng.letter}! Big ${eng.letter}, and little ${eng.letter}.`,
+            cards: [
+              {
+                icon: eng.letter,
+                label: "",
+                speak: `This is big ${eng.letter}! Now say it with me: ${eng.letter}!`,
+                tapSpeak: `${eng.letter}.`,
+                color: "bg-amber-100 border-amber-300",
+              },
+              {
+                icon: eng.letter.toLowerCase(),
+                label: "",
+                speak: `This is little ${eng.letter}! Now say it with me: ${eng.letter}!`,
+                tapSpeak: `${eng.letter}.`,
+                color: "bg-emerald-100 border-emerald-300",
+              },
+              {
+                icon: "🗣️",
+                label: `"${eng.sound}"`,
+                speak: `The letter ${eng.letter} makes the "${eng.sound}" sound! Say it with me: ${eng.sound}!`,
+                tapSpeak: `${eng.sound}!`,
+                color: "bg-sky-100 border-sky-300",
+              },
+            ],
+          },
+          {
+            type: "trace",
+            badge: eng.letter,
+            word: `Draw Big ${eng.letter}`,
+            hint: `Use your finger or mouse to trace big ${eng.letter}!`,
+            letter: eng.letter,
+            say: `Now let's focus on big ${eng.letter}! Use your finger or mouse to trace the letter ${eng.letter}!`,
+            winSay: `Awesome job drawing big ${eng.letter}!`,
+          },
+          {
+            type: "trace",
+            badge: eng.letter.toLowerCase(),
+            word: `Draw Little ${eng.letter.toLowerCase()}`,
+            hint: `Use your finger or mouse to trace little ${eng.letter.toLowerCase()}!`,
+            letter: eng.letter.toLowerCase(),
+            say: `Now let's focus on little ${eng.letter}! Use your finger or mouse to trace little ${eng.letter}!`,
+            winSay: `Wonderful job drawing little ${eng.letter}!`,
+          },
+          {
+            type: "hunt",
+            badge: `🔍 ${eng.letter}`,
+            word: `Find Big ${eng.letter}!`,
+            hint: `Tap all 5 big ${eng.letter}'s hiding in the sunny park!`,
+            letter: eng.letter,
+            count: 5,
+            say: `Yay! Now let's play a park game! Can you find all five big ${eng.letter}'s hiding in the sunny park? Tap each one you see!`,
+            winSay: `Great job! You found all five big ${eng.letter}'s in the park! Now let's learn words that start with ${eng.letter}!`,
+          },
+        ]
+      : [];
     return {
       badgeLabel: dayNum ? `Day ${dayNum} · English (15 min)` : "Kindergarten English",
       skyClass: "from-amber-100 via-rose-50 to-sky-100",
@@ -1002,34 +1096,70 @@ export function buildInteractiveStepsForLesson(
           type: "welcome",
           badge: eng.letter,
           word: "English Time!",
-          hint: "Say hello to Teacher Amina!",
-          say: `Assalamu alaikum, friend! Welcome to English time! Today we are learning ${lesson.title.replace(/^English:\s*/, "")}! Are you ready? Let's go!`,
+          hint: "Listen and get ready to learn!",
+          say: `Assalamu alaikum, friend! Welcome to English time! We are learning ${learningPhrase}! Are you ready? Let's go!`,
           emojis: eng.words.map((w) => w.emoji),
         },
+        ...letterIntroStep,
         {
           type: "spotlight",
           badge: eng.letter,
-          word: `"${eng.sound}"`,
+          word: isSingleLetter ? `Words with ${eng.letter}` : `"${eng.sound}"`,
           subtitle: lesson.title.replace(/^English:\s*/, ""),
           hint: "Tap each picture card to hear the word!",
-          say: `Look closely! Today's focus is ${eng.letter}. Tap each picture card and say the words out loud with me!`,
+          say: isSingleLetter
+            ? `Now let's practice words that start with the letter ${eng.letter}!`
+            : `Look closely! Today's focus is ${eng.letter}. Tap each picture card and say the words out loud with me!`,
           cards: eng.words.map((w) => ({
             icon: w.emoji,
             label: w.word,
             speak: `${w.word}! Say it with me: ${w.word}!`,
+            tapSpeak: `${w.word}!`,
             color: "bg-rose-100 border-rose-300",
           })),
         },
         {
           type: "quiz",
           starIndex: 1,
-          badge: "Word Game",
+          badge: "Game 1 of 3",
           word: "Find It!",
-          prompt: `Can you find ${eng.letter}? Tap the bubble with ${eng.letter}!`,
+          prompt: isSingleLetter
+            ? `Can you find big ${eng.letter}? Tap the bubble with ${eng.letter}!`
+            : `Can you find ${eng.letter}? Tap the bubble with ${eng.letter}!`,
           correct: eng.letter,
-          choices: [distractorA.letter, eng.letter, distractorB.letter].filter((v, i, arr) => arr.indexOf(v) === i),
+          choices: [d1, eng.letter, d2],
           emojis: [targetWord.emoji, targetWord.emoji, targetWord.emoji],
-          winSay: `Yaaay! You found ${eng.letter}, like ${targetWord.word}! You earned a gold star!`,
+          winSay: `Yaaay! You found ${eng.letter}, like ${targetWord.word}! You earned your first gold star!`,
+        },
+        {
+          type: "quiz",
+          starIndex: 2,
+          badge: "Game 2 of 3",
+          word: "Find It!",
+          prompt: isSingleLetter
+            ? `Awesome! Now can you find little ${eng.letter}? Tap the bubble with little ${eng.letter}!`
+            : `Let's try another one! Can you find ${eng.letter}? Tap the matching bubble!`,
+          correct: isSingleLetter ? eng.letter.toLowerCase() : eng.letter,
+          choices: isSingleLetter
+            ? [eng.letter.toLowerCase(), d3.toLowerCase(), d4.toLowerCase()]
+            : [eng.letter, d3, d4],
+          emojis: [targetWord2.emoji, targetWord2.emoji, targetWord2.emoji],
+          winSay: isSingleLetter
+            ? `Woohoo! You found little ${eng.letter}, like ${targetWord2.word}! You earned your second gold star!`
+            : `Woohoo! You found ${eng.letter} again! You earned your second gold star!`,
+        },
+        {
+          type: "quiz",
+          starIndex: 3,
+          badge: "Game 3 of 3",
+          word: "Final Star!",
+          prompt: isSingleLetter
+            ? `Last challenge! Can you find big ${eng.letter} one more time to win all three gold stars?`
+            : `Last challenge! Tap the bubble with ${eng.letter} to win all three gold stars!`,
+          correct: eng.letter,
+          choices: [d5, d6, eng.letter],
+          emojis: [targetWord3.emoji, targetWord3.emoji, targetWord3.emoji],
+          winSay: `Yay! You found ${eng.letter}, like ${targetWord3.word}, and won all three gold stars!`,
         },
         {
           type: "finale",
@@ -1076,7 +1206,7 @@ export function buildInteractiveStepsForLesson(
           correct: ar.char,
           choices: [otherA, ar.char, otherB].filter((v, i, arr) => arr.indexOf(v) === i),
           emojis: ["🌙", "⭐", "🌙"],
-          winSay: `MashaAllah! Mumtaz! You found ${ar.name}! You earned a gold star!`,
+          winSay: `Mumtaz! You found ${ar.name}! You earned a gold star!`,
         },
         {
           type: "finale",
@@ -1113,7 +1243,7 @@ export function buildInteractiveStepsForLesson(
           emoji: m.emoji,
           color: "bg-amber-100 border-amber-300",
           intro: `Let's count ${n} together right now! Ready?`,
-          outro: `Yay! ${n} in all! MashaAllah, super counting!`,
+          outro: `Yay! ${n} in all! Super counting!`,
         },
         {
           type: "quiz",

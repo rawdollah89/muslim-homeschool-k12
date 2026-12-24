@@ -40,6 +40,8 @@ if (Astro.request.method === "POST") {
   if (intent === "set_status") {
     const status = String(form.get("status") ?? "planned") as LessonStatus;
     const validStatus = LESSON_STATUSES.some((s) => s.value === status) ? status : "planned";
+    const redirectTo = String(form.get("redirect_to") ?? "").trim();
+    const safeRedirect = redirectTo.startsWith(`/profile/children/${child.id}/`) ? redirectTo : "";
 
     if (starterTemplate) {
       const { data: inserted, error: insertError } = await supabase
@@ -57,9 +59,11 @@ if (Astro.request.method === "POST") {
         .single();
       if (insertError) error = insertError.message;
       else {
+        const dest = safeRedirect || `/profile/children/${child.id}/lessons/${inserted.id}`;
+        const sep = dest.includes("?") ? "&" : "?";
         return Astro.redirect(
-          `/profile/children/${child.id}/lessons/${inserted.id}?message=${encodeURIComponent(
-            validStatus === "completed" ? "Lesson marked complete!" : "Lesson started!",
+          `${dest}${sep}message=${encodeURIComponent(
+            validStatus === "completed" ? "Lesson marked complete! ★★★" : "Lesson started!",
           )}`,
         );
       }
@@ -72,9 +76,11 @@ if (Astro.request.method === "POST") {
         .eq("parent_id", user.id);
       if (updateError) error = updateError.message;
       else {
+        const dest = safeRedirect || `/profile/children/${child.id}/lessons/${lessonId}`;
+        const sep = dest.includes("?") ? "&" : "?";
         return Astro.redirect(
-          `/profile/children/${child.id}/lessons/${lessonId}?message=${encodeURIComponent(
-            validStatus === "completed" ? "Lesson marked complete!" : "Lesson status updated.",
+          `${dest}${sep}message=${encodeURIComponent(
+            validStatus === "completed" ? "Lesson marked complete! ★★★" : "Lesson status updated.",
           )}`,
         );
       }
@@ -172,50 +178,77 @@ const interactiveEpisode = buildInteractiveStepsForLesson(lesson, schoolStartDat
 ---
 
 <BaseLayout title={`${lesson.title} — ${child.name}`}>
-  <section class="max-w-3xl mx-auto px-4 sm:px-6 py-10 space-y-6">
-    <!-- Top Navigation -->
-    <div class="flex flex-wrap items-center justify-between gap-4">
+  <section class="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+    <!-- Top Pill Navigation -->
+    <div class="flex flex-wrap items-center justify-between gap-3">
       <a
         href={`/profile/children/${child.id}/days/${lesson.lesson_date}`}
-        class="text-sm font-medium text-emerald-700 hover:underline"
+        class="inline-flex items-center gap-2 rounded-full bg-white border border-amber-200/80 px-4 py-2 text-sm font-bold text-emerald-800 shadow-sm hover:bg-emerald-50 hover:border-emerald-300 transition"
       >
-        ← Back to {dateHeading}
+        <span>←</span><span>{dateHeading}</span>
       </a>
       <a
         href={`/profile/children/${child.id}/calendar?month=${monthParam}&day=${lesson.lesson_date}`}
-        class="text-sm font-medium text-stone-600 hover:text-emerald-700 hover:underline"
+        class="inline-flex items-center gap-1.5 rounded-full bg-white border border-stone-200 px-4 py-2 text-sm font-bold text-stone-700 shadow-sm hover:border-emerald-300 hover:text-emerald-800 transition"
       >
-        View calendar
+        <span>📅</span><span>Calendar</span>
       </a>
     </div>
 
     {message && (
-      <p class="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 text-sm text-emerald-800">{message}</p>
+      <p class="rounded-2xl bg-emerald-50 border-2 border-emerald-200 px-4 py-3 text-sm font-bold text-emerald-800 shadow-sm">{message}</p>
     )}
     {error && (
-      <p class="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">{error}</p>
+      <p class="rounded-2xl bg-red-50 border-2 border-red-200 px-4 py-3 text-sm font-bold text-red-700 shadow-sm">{error}</p>
     )}
 
-    <!-- Lesson Header & Video Player -->
-    <article class="bg-white rounded-2xl border border-stone-200 shadow-sm p-6 sm:p-8 space-y-6">
-      <div class="space-y-3">
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">
-            {subjectLabel(lesson.subject)}
-          </span>
-          <span class={`rounded-full px-3 py-1 text-xs font-medium ${info.badge}`}>
-            {info.label}
-          </span>
-          <span class="text-xs text-stone-500">· {child.name} ({gradeLabel(child.grade)})</span>
+    <!-- Modern Lesson Header Banner -->
+    <div class="relative overflow-hidden rounded-3xl bg-gradient-to-r from-emerald-700 via-teal-700 to-emerald-800 px-6 py-5 sm:px-8 sm:py-6 text-white shadow-md">
+      <div class="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-amber-300/20 blur-2xl"></div>
+      <div class="relative flex flex-wrap items-center justify-between gap-4">
+        <div class="space-y-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="rounded-full bg-amber-300 px-3 py-1 text-xs font-extrabold text-stone-950 shadow-sm">
+              {subjectLabel(lesson.subject)}
+            </span>
+            <span class={`rounded-full px-3 py-1 text-xs font-bold ${lesson.status === "completed" ? "bg-emerald-300 text-emerald-950" : "bg-white/20 text-white backdrop-blur-sm"}`}>
+              {lesson.status === "completed" ? "✓ Completed ★★★" : info.label}
+            </span>
+            <span class="rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-emerald-50">
+              {child.name} · {gradeLabel(child.grade)}
+            </span>
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-white">{lesson.title}</h1>
+          <p class="text-xs sm:text-sm font-semibold text-emerald-100/90">Scheduled for {dateHeading}</p>
         </div>
 
-        <h1 class="text-3xl font-bold text-stone-900">{lesson.title}</h1>
-        <p class="text-sm text-stone-500">Scheduled for {dateHeading}</p>
+        <div class="flex flex-wrap items-center gap-2">
+          {lesson.status !== "completed" ? (
+            <form method="POST">
+              <input type="hidden" name="intent" value="set_status" />
+              <input type="hidden" name="status" value="completed" />
+              <input type="hidden" name="redirect_to" value={`/profile/children/${child.id}/days/${lesson.lesson_date}`} />
+              <button type="submit" class="rounded-2xl border-b-4 border-amber-500 bg-amber-300 px-4 py-2 text-sm font-black text-stone-950 shadow-sm hover:bg-amber-200 active:scale-95 transition cursor-pointer">
+                ✅ Mark Complete
+              </button>
+            </form>
+          ) : (
+            <form method="POST">
+              <input type="hidden" name="intent" value="set_status" />
+              <input type="hidden" name="status" value="planned" />
+              <button type="submit" class="rounded-2xl bg-white/15 border border-white/30 px-4 py-2 text-xs font-bold text-white hover:bg-white/25 transition cursor-pointer">
+                Move back to planned
+              </button>
+            </form>
+          )}
+        </div>
       </div>
+    </div>
 
-      <!-- Video Section -->
+    <!-- Main Interactive Lesson Studio -->
+    <div>
       {videoEmbed?.kind === "iframe" ? (
-        <div class="overflow-hidden rounded-2xl border border-stone-200 bg-stone-900">
+        <div class="overflow-hidden rounded-3xl border-4 border-white bg-stone-900 shadow-xl">
           <div class="aspect-video w-full">
             <iframe
               src={videoEmbed.src}
@@ -227,7 +260,7 @@ const interactiveEpisode = buildInteractiveStepsForLesson(lesson, schoolStartDat
           </div>
         </div>
       ) : videoEmbed?.kind === "video" ? (
-        <div class="overflow-hidden rounded-2xl border border-stone-200 bg-stone-900">
+        <div class="overflow-hidden rounded-3xl border-4 border-white bg-stone-900 shadow-xl">
           <video controls class="aspect-video w-full bg-black" src={videoEmbed.src}>
             Your browser does not support embedded video playback.
           </video>
@@ -238,90 +271,63 @@ const interactiveEpisode = buildInteractiveStepsForLesson(lesson, schoolStartDat
           skyClass={interactiveEpisode.skyClass}
           steps={interactiveEpisode.steps}
           lessonKey={lesson.id}
+          isCompleted={lesson.status === "completed"}
+          returnDayUrl={`/profile/children/${child.id}/days/${lesson.lesson_date}`}
         />
       )}
+    </div>
 
-      <div class="rounded-xl border border-stone-200 bg-stone-50 p-5">
-        <h2 class="text-xs font-semibold uppercase tracking-wide text-stone-500 mb-2">Lesson content &amp; instructions</h2>
-        {lesson.notes ? (
-          <p class="text-stone-800 whitespace-pre-line leading-relaxed">{lesson.notes}</p>
-        ) : (
-          <p class="text-sm text-stone-500">
-            No lesson instructions added yet. Use the form below to add worksheet details, reading pages, links, or activities for this lesson.
-          </p>
-        )}
-      </div>
-
-      <div class="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-stone-200">
-        <div class="flex flex-wrap items-center gap-2">
-          {lesson.status === "planned" && (
-            <form method="POST">
-              <input type="hidden" name="intent" value="set_status" />
-              <input type="hidden" name="status" value="in_progress" />
-              <button type="submit" class="rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-800 hover:bg-amber-100 transition">
-                Start lesson
-              </button>
-            </form>
-          )}
-          {lesson.status !== "completed" ? (
-            <form method="POST">
-              <input type="hidden" name="intent" value="set_status" />
-              <input type="hidden" name="status" value="completed" />
-              <button type="submit" class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 transition">
-                Mark lesson complete
-              </button>
-            </form>
+    <!-- Compact Lesson Guide & Parent Notes Grid -->
+    <div class="grid gap-6 md:grid-cols-2">
+      <div class="rounded-3xl border border-amber-200/80 bg-white p-6 shadow-sm flex flex-col justify-between gap-4">
+        <div>
+          <h2 class="text-base font-bold text-emerald-900 flex items-center gap-2">
+            <span>📖</span><span>Lesson Overview</span>
+          </h2>
+          {lesson.notes ? (
+            <p class="mt-2.5 text-sm text-stone-700 whitespace-pre-line leading-relaxed">{lesson.notes}</p>
           ) : (
-            <form method="POST">
-              <input type="hidden" name="intent" value="set_status" />
-              <input type="hidden" name="status" value="planned" />
-              <button type="submit" class="rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50 transition">
-                Move back to planned
-              </button>
-            </form>
+            <p class="mt-2.5 text-sm text-stone-500">
+              Follow the interactive lesson above together with your child, and use Parent Notes to record any observations.
+            </p>
           )}
         </div>
 
         {!isStarter && (
-          <form method="POST" onsubmit="return confirm('Remove this lesson?');">
-            <input type="hidden" name="intent" value="delete_lesson" />
-            <input type="hidden" name="lesson_date" value={lesson.lesson_date} />
-            <button type="submit" class="text-sm font-medium text-red-600 hover:underline">
-              Remove lesson
-            </button>
-          </form>
+          <div class="pt-3 border-t border-stone-100">
+            <form method="POST" onsubmit="return confirm('Remove this lesson?');">
+              <input type="hidden" name="intent" value="delete_lesson" />
+              <input type="hidden" name="lesson_date" value={lesson.lesson_date} />
+              <button type="submit" class="text-xs font-bold text-red-600 hover:underline cursor-pointer">
+                Remove lesson
+              </button>
+            </form>
+          </div>
         )}
       </div>
-    </article>
 
-    <!-- Edit Lesson Form -->
-    <div class="bg-white rounded-2xl border border-stone-200 shadow-sm p-6 sm:p-8">
-      <h2 class="text-lg font-bold text-stone-900">Deploy lesson video &amp; content</h2>
-      <form method="POST" class="mt-4 space-y-4">
-        <input type="hidden" name="intent" value="update_lesson" />
-        <div class="grid gap-4 sm:grid-cols-2">
+      <!-- Parent Notes Form -->
+      <div class="rounded-3xl border border-amber-200/80 bg-white p-6 shadow-sm">
+        <h2 class="text-base font-bold text-emerald-900 flex items-center gap-2">
+          <span>📝</span><span>Parent Notes</span>
+        </h2>
+        <p class="mt-1 text-xs font-medium text-stone-500">Jot down observations, practice reminders, or how your child did.</p>
+        <form method="POST" class="mt-3 space-y-3">
+          <input type="hidden" name="intent" value="update_lesson" />
+          <input type="hidden" name="subject" value={lesson.subject} />
+          <input type="hidden" name="title" value={lesson.title} />
           <label class="block">
-            <span class="block text-sm font-medium text-stone-700 mb-1">Subject</span>
-            <select name="subject" class={inputClass}>
-              {SUBJECTS.map((s) => <option value={s.value} selected={lesson.subject === s.value}>{s.label}</option>)}
-            </select>
+            <span class="sr-only">Parent notes</span>
+            <textarea name="notes" rows="3" placeholder="Add your notes for this lesson…" class={inputClass}>{lesson.notes ?? ""}</textarea>
           </label>
-          <label class="block">
-            <span class="block text-sm font-medium text-stone-700 mb-1">Lesson title</span>
-            <input name="title" type="text" required maxlength="140" value={lesson.title} class={inputClass} />
-          </label>
-        </div>
-        <label class="block">
-          <span class="block text-sm font-medium text-stone-700 mb-1">Video URL &amp; lesson content</span>
-          <textarea name="notes" rows="5" placeholder="Paste a YouTube, Vimeo, or .mp4 link along with objectives, worksheet pages, and practice problems…" class={inputClass}>{lesson.notes ?? ""}</textarea>
-        </label>
-        <button
-          type="submit"
-          class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800 transition"
-        >
-          Save lesson
-        </button>
-      </form>
+          <button
+            type="submit"
+            class="rounded-xl bg-emerald-700 px-5 py-2 text-sm font-bold text-white shadow-sm hover:bg-emerald-800 transition cursor-pointer"
+          >
+            Save notes
+          </button>
+        </form>
+      </div>
     </div>
   </section>
 </BaseLayout>

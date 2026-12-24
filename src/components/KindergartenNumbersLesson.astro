@@ -1,5 +1,5 @@
 ---
-import { ELEVENLABS_API_KEY, OPENAI_API_KEY } from "astro:env/server";
+import { ELEVENLABS_API_KEY, GOOGLE_TTS_API_KEY, OPENAI_API_KEY } from "astro:env/server";
 import type { InteractiveStep } from "../lib/kindergarten-curriculum";
 
 interface Props {
@@ -7,6 +7,8 @@ interface Props {
   skyClass?: string;
   steps: InteractiveStep[];
   lessonKey?: string;
+  isCompleted?: boolean;
+  returnDayUrl?: string;
 }
 
 const {
@@ -14,19 +16,25 @@ const {
   skyClass = "from-sky-200 via-sky-100 to-emerald-100",
   steps,
   lessonKey = "lesson",
+  isCompleted = false,
+  returnDayUrl = "",
 } = Astro.props;
 
-const studioProvider = OPENAI_API_KEY?.trim()
-  ? "openai"
-  : ELEVENLABS_API_KEY?.trim()
-    ? "elevenlabs"
-    : "";
-const studioLabel =
-  studioProvider === "openai"
-    ? "Studio AI Voice · OpenAI"
-    : studioProvider === "elevenlabs"
-      ? "Studio AI Voice · ElevenLabs"
+const studioProvider = GOOGLE_TTS_API_KEY?.trim()
+  ? "google"
+  : OPENAI_API_KEY?.trim()
+    ? "openai"
+    : ELEVENLABS_API_KEY?.trim()
+      ? "elevenlabs"
       : "";
+const studioLabel =
+  studioProvider === "google"
+    ? "Studio AI Voice · Google Chirp 3 HD"
+    : studioProvider === "openai"
+      ? "Studio AI Voice · OpenAI"
+      : studioProvider === "elevenlabs"
+        ? "Studio AI Voice · ElevenLabs"
+        : "";
 
 const serializedSteps = JSON.stringify(steps);
 const welcomeStep = steps[0];
@@ -42,30 +50,67 @@ const initialEmojis =
   id="numbers-lesson-player"
   data-studio-provider={studioProvider}
   data-lesson-key={lessonKey}
-  class={`relative w-full overflow-hidden rounded-3xl border-2 border-amber-200/80 bg-gradient-to-b ${skyClass} shadow-lg select-none`}
+  data-is-completed={isCompleted ? "true" : "false"}
+  data-return-day-url={returnDayUrl}
+  class={`relative w-full overflow-hidden rounded-[2.25rem] border-4 border-white bg-gradient-to-b ${skyClass} shadow-[0_20px_50px_rgba(14,116,144,0.16)] ring-2 ring-amber-300/80 select-none`}
 >
   <script id="nl-steps-json" type="application/json" set:html={serializedSteps} />
 
-  <!-- Decorative Storybook Sky & Hills -->
+  <!-- Subtle Islamic Geometric Star Pattern Watermark -->
+  <div
+    class="pointer-events-none absolute inset-0 opacity-[0.045]"
+    aria-hidden="true"
+    style="background-image: radial-gradient(circle at 2px 2px, #0f766e 1.5px, transparent 0); background-size: 28px 28px;"
+  ></div>
+
+  <!-- Vibrant Storybook Sky, Sunbeams, Twinkling Stars, Bubbles & Rolling Hills -->
   <div class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-    <div class="nl-float-slow absolute -top-6 right-8 h-24 w-24 rounded-full bg-amber-300/80 blur-[1px] shadow-[0_0_50px_rgba(251,191,36,0.65)]"></div>
-    <svg class="nl-drift absolute top-8 left-6 w-28 text-white/85" viewBox="0 0 120 48" fill="currentColor">
+    <!-- Glowing Animated Sun with Rotating Rays -->
+    <div class="absolute -top-8 right-6 h-28 w-28 flex items-center justify-center">
+      <svg class="nl-spin-slow absolute inset-0 w-full h-full text-amber-300/75" viewBox="0 0 120 120" fill="currentColor">
+        <g stroke="currentColor" stroke-width="6" stroke-linecap="round">
+          <line x1="60" y1="6" x2="60" y2="20" />
+          <line x1="60" y1="100" x2="60" y2="114" />
+          <line x1="6" y1="60" x2="20" y2="60" />
+          <line x1="100" y1="60" x2="114" y2="60" />
+          <line x1="21" y1="21" x2="31" y2="31" />
+          <line x1="89" y1="89" x2="99" y2="99" />
+          <line x1="99" y1="21" x2="89" y2="31" />
+          <line x1="31" y1="89" x2="21" y2="99" />
+        </g>
+      </svg>
+      <div class="h-16 w-16 rounded-full bg-gradient-to-br from-yellow-200 via-amber-300 to-orange-400 shadow-[0_0_45px_rgba(251,191,36,0.85)]"></div>
+    </div>
+
+    <!-- Twinkling Stars & Playful Bubbles -->
+    <span class="nl-twinkle absolute top-14 left-12 text-xl text-amber-400" style="animation-delay:0s">✦</span>
+    <span class="nl-twinkle absolute top-24 right-24 text-lg text-pink-400" style="animation-delay:0.8s">✦</span>
+    <span class="nl-twinkle absolute top-40 left-1/4 text-base text-sky-500" style="animation-delay:1.5s">★</span>
+    <span class="nl-twinkle absolute top-16 left-2/3 text-sm text-emerald-500" style="animation-delay:2.1s">✦</span>
+    <div class="nl-bubble absolute bottom-16 left-10 h-8 w-8 rounded-full border-2 border-white/80 bg-white/30" style="animation-delay:0s"></div>
+    <div class="nl-bubble absolute bottom-20 right-14 h-6 w-6 rounded-full border-2 border-white/80 bg-pink-200/40" style="animation-delay:1.4s"></div>
+    <div class="nl-bubble absolute bottom-12 left-1/3 h-5 w-5 rounded-full border-2 border-white/80 bg-amber-200/40" style="animation-delay:2.6s"></div>
+
+    <!-- Fluffy Clouds -->
+    <svg class="nl-drift absolute top-7 left-6 w-32 text-white/90 drop-shadow-sm" viewBox="0 0 120 48" fill="currentColor">
       <circle cx="32" cy="28" r="16" />
       <circle cx="56" cy="20" r="20" />
       <circle cx="82" cy="28" r="15" />
       <rect x="30" y="24" width="54" height="20" rx="10" />
     </svg>
-    <svg class="nl-drift-slow absolute top-14 right-28 w-24 text-white/75" viewBox="0 0 120 48" fill="currentColor">
+    <svg class="nl-drift-slow absolute top-14 right-32 w-28 text-white/80 drop-shadow-sm" viewBox="0 0 120 48" fill="currentColor">
       <circle cx="34" cy="28" r="14" />
       <circle cx="58" cy="22" r="18" />
       <circle cx="80" cy="28" r="14" />
       <rect x="32" y="25" width="50" height="17" rx="8" />
     </svg>
-    <svg class="absolute bottom-0 left-0 w-full h-28 text-emerald-400/30" viewBox="0 0 800 120" preserveAspectRatio="none" fill="currentColor">
-      <path d="M0,70 Q200,10 420,65 T800,50 L800,120 L0,120 Z" />
+
+    <!-- Lush Layered Hills -->
+    <svg class="absolute bottom-0 left-0 w-full h-32 text-emerald-400/35" viewBox="0 0 800 120" preserveAspectRatio="none" fill="currentColor">
+      <path d="M0,72 Q200,12 420,66 T800,48 L800,120 L0,120 Z" />
     </svg>
-    <svg class="absolute bottom-0 left-0 w-full h-20 text-emerald-500/20" viewBox="0 0 800 100" preserveAspectRatio="none" fill="currentColor">
-      <path d="M0,45 Q240,95 480,40 T800,60 L800,100 L0,100 Z" />
+    <svg class="absolute bottom-0 left-0 w-full h-24 text-teal-400/25" viewBox="0 0 800 100" preserveAspectRatio="none" fill="currentColor">
+      <path d="M0,48 Q240,95 480,38 T800,62 L800,100 L0,100 Z" />
     </svg>
   </div>
 
@@ -75,113 +120,91 @@ const initialEmojis =
   <!-- Top HUD Bar -->
   <div class="relative z-10 flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6 pt-4">
     <div class="flex flex-wrap items-center gap-2">
-      <span class="rounded-full bg-white/90 px-3 py-1 text-xs font-extrabold text-emerald-800 shadow-sm capitalize">
+      <span class="rounded-full bg-white/95 px-3.5 py-1 text-xs font-extrabold text-emerald-800 shadow-sm ring-1 ring-emerald-200 capitalize">
         {badgeLabel}
       </span>
-      {studioLabel ? (
-        <span class="rounded-full bg-emerald-700 px-2.5 py-1 text-[11px] font-semibold text-white shadow-sm">
-          ✨ {studioLabel}
-        </span>
-      ) : (
-        <span class="rounded-full bg-amber-100 border border-amber-300 px-2.5 py-1 text-[11px] font-semibold text-amber-900">
-          Browser voice · Add OpenAI or ElevenLabs key for Studio Voice
-        </span>
-      )}
     </div>
 
-    <div class="flex items-center gap-3">
-      <span id="nl-step-label" class="rounded-full bg-white/85 px-3 py-1 text-xs font-bold text-stone-700 shadow-sm">
+    <div class="flex items-center gap-2.5">
+      <span id="nl-step-label" class="rounded-full bg-white/90 px-3.5 py-1 text-xs font-extrabold text-stone-700 shadow-sm">
         Ready to play!
       </span>
-      <div class="flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 shadow-sm" title="Stars earned">
-        <span id="nl-star-1" class="text-base text-stone-300 transition-transform duration-300">★</span>
-        <span id="nl-star-2" class="text-base text-stone-300 transition-transform duration-300">★</span>
-        <span id="nl-star-3" class="text-base text-stone-300 transition-transform duration-300">★</span>
+      <div class="flex items-center gap-1 rounded-full bg-white/95 px-3 py-1 shadow-sm ring-1 ring-amber-200" title="Stars earned">
+        <span id="nl-star-1" class="text-lg text-stone-300 transition-transform duration-300">★</span>
+        <span id="nl-star-2" class="text-lg text-stone-300 transition-transform duration-300">★</span>
+        <span id="nl-star-3" class="text-lg text-stone-300 transition-transform duration-300">★</span>
       </div>
     </div>
   </div>
 
-  <!-- Main Storybook Stage -->
-  <div class="relative z-10 grid gap-4 md:grid-cols-12 items-center px-4 sm:px-6 py-5 min-h-[21rem] sm:min-h-[23rem]">
-    <!-- Animated Teacher Amina Column -->
-    <div class="md:col-span-4 flex flex-col items-center">
-      <div class="relative mb-2 w-full max-w-xs rounded-2xl bg-white px-4 py-3 text-center shadow-md border-2 border-amber-200">
-        <p id="nl-speech-bubble" class="text-sm font-bold text-stone-800 leading-snug">
-          Assalamu alaikum, friend! Press Start Lesson to learn and play with me!
-        </p>
-        <div class="absolute -bottom-2 left-1/2 -translate-x-1/2 h-4 w-4 rotate-45 bg-white border-r-2 border-b-2 border-amber-200"></div>
-      </div>
-
-      <div id="nl-teacher" class="nl-teacher-idle relative w-36 h-36 sm:w-40 sm:h-40">
-        <svg viewBox="0 0 180 180" class="w-full h-full drop-shadow-md" aria-label="Teacher Amina">
-          <path d="M35,178 C38,138 62,126 90,126 C118,126 142,138 145,178 Z" fill="#0d9488" />
-          <path d="M68,128 Q90,145 112,128 L106,178 L74,178 Z" fill="#14b8a6" />
-          <path d="M40,95 C40,48 60,26 90,26 C120,26 140,48 140,95 C140,126 124,148 90,148 C56,148 40,126 40,95 Z" fill="#0f766e" />
-          <path d="M52,92 C52,58 68,40 90,40 C112,40 128,58 128,92 C128,116 112,130 90,130 C68,130 52,116 52,92 Z" fill="#2dd4bf" />
-          <ellipse cx="90" cy="88" rx="33" ry="37" fill="#f6c79c" />
-          <ellipse cx="69" cy="96" rx="6.5" ry="4" fill="#fb7185" opacity="0.45" />
-          <ellipse cx="111" cy="96" rx="6.5" ry="4" fill="#fb7185" opacity="0.45" />
-          <g class="nl-eyes">
-            <ellipse cx="77" cy="83" rx="4.2" ry="5" fill="#1c1917" />
-            <circle cx="78.5" cy="81.2" r="1.6" fill="#ffffff" />
-            <ellipse cx="103" cy="83" rx="4.2" ry="5" fill="#1c1917" />
-            <circle cx="104.5" cy="81.2" r="1.6" fill="#ffffff" />
-          </g>
-          <path d="M70,73 Q77,69 83,73" fill="none" stroke="#44403c" stroke-width="2.4" stroke-linecap="round" />
-          <path d="M97,73 Q103,69 110,73" fill="none" stroke="#44403c" stroke-width="2.4" stroke-linecap="round" />
-          <path id="nl-mouth-smile" d="M77,102 Q90,114 103,102" fill="none" stroke="#9f1239" stroke-width="3.2" stroke-linecap="round" />
-          <ellipse id="nl-mouth-talk" cx="90" cy="105" rx="9" ry="6.5" fill="#be123c" class="hidden" />
-          <g class="nl-wave-hand" style="transform-origin: 146px 136px;">
-            <circle cx="150" cy="122" r="11" fill="#f6c79c" stroke="#e5a978" stroke-width="1.5" />
-            <path d="M144,114 L142,106 M149,112 L149,103 M154,113 L156,105" stroke="#f6c79c" stroke-width="4" stroke-linecap="round" />
-          </g>
-        </svg>
-        <span class="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-teal-800 px-3 py-0.5 text-[11px] font-bold text-white shadow">
-          Teacher Amina
-        </span>
-      </div>
+  <!-- Main Full-Width Interactive Learning Stage (Voice-Only, No Character Sidebar) -->
+  <div class="relative z-10 flex flex-col items-center justify-center text-center px-4 sm:px-8 py-6 min-h-[23rem] sm:min-h-[25rem]">
+    <!-- Headline Badge + Word Pill -->
+    <div id="nl-number-badge" class="flex flex-wrap items-center justify-center gap-3.5">
+      <span
+        id="nl-stage-number"
+        class="font-display text-6xl sm:text-7xl font-bold tracking-tight bg-gradient-to-br from-emerald-600 via-teal-600 to-sky-600 bg-clip-text text-transparent drop-shadow-[0_4px_0_rgba(255,255,255,0.95)] transition-transform duration-300"
+      >
+        {initialBadge}
+      </span>
+      <span
+        id="nl-stage-word"
+        class="font-display rounded-full border-2 border-white bg-gradient-to-r from-amber-300 via-yellow-300 to-orange-300 px-6 py-1.5 text-xl sm:text-2xl font-bold text-stone-900 shadow-[0_5px_0_rgba(217,119,6,0.28)]"
+      >
+        {initialWord}
+      </span>
     </div>
 
-    <!-- Interactive Learning Stage Column -->
-    <div class="md:col-span-8 flex flex-col items-center justify-center text-center">
-      <div id="nl-number-badge" class="flex flex-wrap items-baseline justify-center gap-3">
-        <span
-          id="nl-stage-number"
-          class="text-6xl sm:text-7xl font-black tracking-tight text-emerald-800 drop-shadow-[0_4px_0_rgba(255,255,255,0.95)] transition-transform duration-300"
-        >
-          {initialBadge}
-        </span>
-        <span
-          id="nl-stage-word"
-          class="rounded-2xl bg-amber-400 px-4 py-1 text-xl sm:text-2xl font-black text-stone-900 shadow-sm"
-        >
-          {initialWord}
-        </span>
-      </div>
+    <p id="nl-action-hint" class="mt-2.5 text-xs sm:text-sm font-extrabold text-teal-900/90">
+      Watch, listen, and tap each card to practice together!
+    </p>
 
-      <p id="nl-action-hint" class="mt-2 text-xs sm:text-sm font-bold text-teal-900/90">
-        Watch, listen, and tap each card to practice together!
+    <!-- Vibrant Interactive Canvas -->
+    <div
+      id="nl-stage-canvas"
+      class="mt-4 w-full max-w-3xl rounded-[1.75rem] bg-white/90 backdrop-blur-md border-4 border-white p-5 sm:p-6 shadow-[0_12px_30px_rgba(15,118,110,0.12)] min-h-[11.5rem] flex flex-col items-center justify-center gap-4"
+      aria-live="polite"
+    >
+      <div id="nl-objects" class="flex flex-wrap items-center justify-center gap-4">
+        {initialEmojis.map((em, idx) => (
+          <span class="text-6xl nl-bounce-soft drop-shadow-sm" style={`animation-delay:${idx * 0.18}s`}>{em}</span>
+        ))}
+      </div>
+      <div id="nl-stage-start-wrap" class="pt-1">
+        <button
+          id="nl-stage-start-btn"
+          type="button"
+          class="nl-pop inline-flex items-center gap-2.5 rounded-2xl border-2 border-b-4 border-emerald-700 bg-gradient-to-r from-emerald-500 to-teal-500 px-8 py-3.5 text-lg sm:text-xl font-black text-white shadow-lg hover:from-emerald-400 hover:to-teal-400 hover:scale-105 active:scale-95 transition cursor-pointer"
+        >
+          <span>▶</span>
+          <span>Start Lesson</span>
+        </button>
+      </div>
+      <div id="nl-quiz-choices" class="hidden flex-wrap items-center justify-center gap-4 pt-1"></div>
+      <div id="nl-step-actions" class="hidden flex-wrap items-center justify-center gap-3 pt-2"></div>
+    </div>
+
+    <!-- Compact Animated Voice Caption Pill -->
+    <div
+      id="nl-voice-pill"
+      class="mt-4 inline-flex items-center gap-3 max-w-2xl rounded-2xl bg-white/95 px-4 py-2.5 shadow-md border-2 border-amber-200/90 transition-all duration-300"
+    >
+      <div class="nl-wave-bars flex items-end gap-1 h-5 shrink-0" aria-hidden="true">
+        <span class="nl-bar w-1.5 h-2 rounded-full bg-pink-500"></span>
+        <span class="nl-bar w-1.5 h-4 rounded-full bg-amber-400"></span>
+        <span class="nl-bar w-1.5 h-3 rounded-full bg-emerald-500"></span>
+        <span class="nl-bar w-1.5 h-5 rounded-full bg-sky-500"></span>
+      </div>
+      <p id="nl-speech-bubble" class="text-sm sm:text-base font-bold text-stone-800 leading-snug text-left">
+        Assalamu alaikum, friend! Press Start Lesson to learn and play!
       </p>
-
-      <div
-        id="nl-stage-canvas"
-        class="mt-4 w-full max-w-xl rounded-3xl bg-white/85 backdrop-blur-sm border-2 border-white p-4 sm:p-5 shadow-inner min-h-[9.5rem] flex flex-col items-center justify-center gap-3"
-        aria-live="polite"
-      >
-        <div id="nl-objects" class="flex flex-wrap items-center justify-center gap-3">
-          {initialEmojis.map((em, idx) => (
-            <span class="text-5xl nl-bounce-soft" style={`animation-delay:${idx * 0.18}s`}>{em}</span>
-          ))}
-        </div>
-        <div id="nl-quiz-choices" class="hidden flex-wrap items-center justify-center gap-4 pt-1"></div>
-      </div>
     </div>
   </div>
 
   <!-- Bottom Controls Bar -->
-  <div class="relative z-10 bg-white/90 backdrop-blur-sm border-t border-amber-200/70 px-4 sm:px-6 py-3.5 space-y-2.5">
-    <div class="h-2.5 w-full overflow-hidden rounded-full bg-stone-200/90">
-      <div id="nl-progress" class="h-full w-0 rounded-full bg-gradient-to-r from-amber-400 via-emerald-500 to-teal-600 transition-all duration-500"></div>
+  <div class="relative z-10 bg-white/95 backdrop-blur-md border-t border-amber-200/80 px-4 sm:px-6 py-4 space-y-3">
+    <div class="h-3 w-full overflow-hidden rounded-full bg-stone-200/80 p-0.5 shadow-inner">
+      <div id="nl-progress" class="h-full w-0 rounded-full bg-gradient-to-r from-amber-400 via-emerald-500 to-teal-500 transition-all duration-500"></div>
     </div>
 
     <div class="flex flex-wrap items-center justify-between gap-2">
@@ -189,7 +212,7 @@ const initialEmojis =
         <button
           id="nl-play-btn"
           type="button"
-          class="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-5 py-2 text-sm font-black text-stone-950 shadow-sm hover:bg-amber-300 active:scale-95 transition cursor-pointer"
+          class="inline-flex items-center gap-2 rounded-2xl border-b-4 border-amber-500 bg-gradient-to-r from-amber-300 to-amber-400 px-5 py-2 text-sm font-black text-stone-950 shadow-sm hover:from-amber-200 hover:to-amber-300 active:scale-95 transition cursor-pointer"
         >
           <span id="nl-play-icon">▶</span>
           <span id="nl-play-label">Start Lesson</span>
@@ -197,14 +220,14 @@ const initialEmojis =
         <button
           id="nl-prev-btn"
           type="button"
-          class="rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-sm font-bold text-stone-700 hover:bg-stone-50 transition cursor-pointer"
+          class="rounded-2xl border-2 border-stone-200 bg-white px-4 py-2 text-sm font-extrabold text-stone-700 hover:bg-stone-50 hover:border-stone-300 transition cursor-pointer"
         >
           ← Back
         </button>
         <button
           id="nl-next-btn"
           type="button"
-          class="rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-sm font-bold text-stone-700 hover:bg-stone-50 transition cursor-pointer"
+          class="rounded-2xl border-2 border-stone-200 bg-white px-4 py-2 text-sm font-extrabold text-stone-700 hover:bg-stone-50 hover:border-stone-300 transition cursor-pointer"
         >
           Next →
         </button>
@@ -232,73 +255,113 @@ const initialEmojis =
   </div>
 </div>
 
-{!studioProvider && (
-  <p class="mt-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs text-amber-900">
-    <strong>Want a real Ms. Rachel–style Studio AI Voice?</strong> Add <code>OPENAI_API_KEY</code> (recommended — uses OpenAI <code>gpt-4o-mini-tts</code>) or <code>ELEVENLABS_API_KEY</code> to <code>.env</code> and <code>.dev.vars</code>. You can also run <code>node scripts/generate-lesson-audio.mjs</code> once to save static <code>.mp3</code> clips for unlimited free replays.
-  </p>
-)}
-
 <style>
   @keyframes nlPopIn {
-    0% { transform: scale(0.25) translateY(14px) rotate(-6deg); opacity: 0; }
-    65% { transform: scale(1.14) translateY(-4px) rotate(2deg); opacity: 1; }
+    0% { transform: scale(0.2) translateY(20px) rotate(-8deg); opacity: 0; }
+    60% { transform: scale(1.16) translateY(-6px) rotate(3deg); opacity: 1; }
+    82% { transform: scale(0.96) translateY(2px) rotate(-1deg); opacity: 1; }
     100% { transform: scale(1) translateY(0) rotate(0); opacity: 1; }
   }
   @keyframes nlFloat {
-    0%, 100% { transform: translateY(0px); }
-    50% { transform: translateY(-6px); }
+    0%, 100% { transform: translateY(0px) rotate(0deg); }
+    50% { transform: translateY(-9px) rotate(2deg); }
   }
   @keyframes nlDrift {
     0%, 100% { transform: translateX(0px); }
-    50% { transform: translateX(14px); }
+    50% { transform: translateX(18px); }
   }
-  @keyframes nlWave {
-    0%, 100% { transform: rotate(0deg); }
-    25% { transform: rotate(-18deg); }
-    55% { transform: rotate(14deg); }
-    80% { transform: rotate(-10deg); }
+  @keyframes nlSpinSlow {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
   }
-  @keyframes nlTalkMouth {
-    0%, 100% { transform: scaleY(0.45); }
-    50% { transform: scaleY(1.15); }
+  @keyframes nlTwinkle {
+    0%, 100% { transform: scale(0.75) rotate(0deg); opacity: 0.45; }
+    50% { transform: scale(1.3) rotate(18deg); opacity: 1; }
   }
-  @keyframes nlBlink {
-    0%, 92%, 100% { transform: scaleY(1); }
-    96% { transform: scaleY(0.1); }
+  @keyframes nlBubbleRise {
+    0%, 100% { transform: translateY(0px) scale(1); opacity: 0.45; }
+    50% { transform: translateY(-22px) scale(1.12); opacity: 0.85; }
+  }
+  @keyframes nlWaveBar {
+    0%, 100% { transform: scaleY(0.35); }
+    50% { transform: scaleY(1.25); }
+  }
+  @keyframes nlCardGlow {
+    0%, 100% { transform: scale(1.08) translateY(-4px); box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.7), 0 12px 24px rgba(245, 158, 11, 0.25); }
+    50% { transform: scale(1.13) translateY(-7px); box-shadow: 0 0 0 6px rgba(52, 211, 153, 0.75), 0 16px 28px rgba(16, 185, 129, 0.28); }
   }
   @keyframes nlConfettiFall {
-    0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
-    100% { transform: translateY(420px) rotate(520deg); opacity: 0; }
+    0% { transform: translateY(-20px) rotate(0deg) scale(1); opacity: 1; }
+    100% { transform: translateY(460px) rotate(620deg) scale(0.9); opacity: 0; }
+  }
+  @keyframes nlStarExplode {
+    0% { transform: translate(-50%, -50%) translate(0px, 0px) scale(0.25) rotate(0deg); opacity: 1; }
+    20% { opacity: 1; }
+    100% { transform: translate(-50%, -50%) translate(var(--tx), var(--ty)) scale(1.35) rotate(var(--rot)); opacity: 0; }
+  }
+  @keyframes nlTrophyBounce {
+    0%, 100% { transform: translateY(0px) scale(1) rotate(-2deg); }
+    45% { transform: translateY(-14px) scale(1.12) rotate(3deg); }
+    75% { transform: translateY(-4px) scale(1.04) rotate(-1deg); }
+  }
+  @keyframes nlStarLand {
+    0% { transform: translateY(24px) scale(0.25) rotate(-28deg); opacity: 0; }
+    62% { transform: translateY(-6px) scale(1.16) rotate(6deg); opacity: 1; }
+    82% { transform: translateY(2px) scale(0.97) rotate(-2deg); opacity: 1; }
+    100% { transform: translateY(0px) scale(1) rotate(0deg); opacity: 1; }
+  }
+  @keyframes nlStarShimmer {
+    0%, 100% { transform: translateY(0px) scale(1); filter: drop-shadow(0 6px 14px rgba(245, 158, 11, 0.45)); }
+    50% { transform: translateY(-5px) scale(1.04); filter: drop-shadow(0 10px 22px rgba(251, 191, 36, 0.72)); }
+  }
+  @keyframes nlHaloPulse {
+    0%, 100% { transform: scale(0.92); opacity: 0.55; }
+    50% { transform: scale(1.18); opacity: 0.92; }
   }
   @keyframes nlWobble {
     0%, 100% { transform: translateX(0); }
-    25% { transform: translateX(-7px); }
-    75% { transform: translateX(7px); }
+    25% { transform: translateX(-8px) rotate(-3deg); }
+    75% { transform: translateX(8px) rotate(3deg); }
   }
 
-  .nl-pop { animation: nlPopIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
-  .nl-float-slow { animation: nlFloat 4.5s ease-in-out infinite; }
-  .nl-bounce-soft { display: inline-block; animation: nlFloat 2.4s ease-in-out infinite; }
+  .nl-pop { animation: nlPopIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+  .nl-float-slow { animation: nlFloat 4.2s ease-in-out infinite; }
+  .nl-bounce-soft { display: inline-block; animation: nlFloat 2.3s ease-in-out infinite; }
   .nl-drift { animation: nlDrift 9s ease-in-out infinite; }
   .nl-drift-slow { animation: nlDrift 13s ease-in-out infinite reverse; }
-  .nl-wobble { animation: nlWobble 0.35s ease-in-out; }
+  .nl-spin-slow { animation: nlSpinSlow 24s linear infinite; }
+  .nl-twinkle { animation: nlTwinkle 2.8s ease-in-out infinite; }
+  .nl-bubble { animation: nlBubbleRise 4.8s ease-in-out infinite; }
+  .nl-wobble { animation: nlWobble 0.38s ease-in-out; }
+  .nl-card-active { animation: nlCardGlow 0.9s ease-in-out infinite; z-index: 10; }
 
-  .nl-eyes { transform-origin: 90px 83px; animation: nlBlink 4.2s infinite; }
-  .is-waving .nl-wave-hand { animation: nlWave 0.75s ease-in-out infinite; }
-  .is-talking #nl-mouth-smile { display: none; }
-  .is-talking #nl-mouth-talk {
-    display: block;
-    transform-origin: 90px 105px;
-    animation: nlTalkMouth 0.24s ease-in-out infinite;
+  .is-talking {
+    border-color: #34d399;
+    box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.22), 0 8px 20px rgba(15, 118, 110, 0.14);
   }
+  .is-talking .nl-bar { transform-origin: bottom; animation: nlWaveBar 0.55s ease-in-out infinite; }
+  .is-talking .nl-bar:nth-child(2) { animation-delay: 0.12s; }
+  .is-talking .nl-bar:nth-child(3) { animation-delay: 0.24s; }
+  .is-talking .nl-bar:nth-child(4) { animation-delay: 0.36s; }
+
   .nl-confetti-piece {
     position: absolute;
     top: -12px;
-    width: 10px;
-    height: 14px;
-    border-radius: 3px;
-    animation: nlConfettiFall 2.1s ease-in forwards;
+    width: 11px;
+    height: 15px;
+    border-radius: 4px;
+    animation: nlConfettiFall 2.3s ease-in forwards;
   }
+  .nl-star-burst {
+    position: absolute;
+    pointer-events: none;
+    line-height: 1;
+    animation: nlStarExplode 1.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    text-shadow: 0 2px 10px rgba(251, 191, 36, 0.7);
+  }
+  .nl-trophy-dance { display: inline-block; animation: nlTrophyBounce 1.35s ease-in-out infinite; }
+  .nl-star-land { display: inline-flex; will-change: transform, opacity; animation: nlStarLand 0.62s cubic-bezier(0.22, 1, 0.36, 1) forwards, nlStarShimmer 2.6s ease-in-out 0.65s infinite; }
+  .nl-halo-pulse { animation: nlHaloPulse 1.8s ease-in-out infinite; }
 </style>
 
 <script is:inline>
@@ -316,6 +379,8 @@ const initialEmojis =
     if (!steps.length) return;
 
     const studioProvider = root.getAttribute("data-studio-provider") || "";
+    const isAlreadyCompleted = root.getAttribute("data-is-completed") === "true";
+    const returnDayUrl = root.getAttribute("data-return-day-url") || "";
     const countWords = ["One!", "Two!", "Three!", "Four!", "Five!", "Six!", "Seven!", "Eight!", "Nine!", "Ten!"];
 
     const numEl = document.getElementById("nl-stage-number");
@@ -323,10 +388,14 @@ const initialEmojis =
     const hintEl = document.getElementById("nl-action-hint");
     const bubbleEl = document.getElementById("nl-speech-bubble");
     const objEl = document.getElementById("nl-objects");
+    const stageStartWrap = document.getElementById("nl-stage-start-wrap");
+    const stageStartBtn = document.getElementById("nl-stage-start-btn");
+    const canvasBoxEl = document.getElementById("nl-stage-canvas");
     const quizEl = document.getElementById("nl-quiz-choices");
+    const actionsEl = document.getElementById("nl-step-actions");
     const stepEl = document.getElementById("nl-step-label");
     const progEl = document.getElementById("nl-progress");
-    const teacherEl = document.getElementById("nl-teacher");
+    const voicePillEl = document.getElementById("nl-voice-pill");
     const confettiEl = document.getElementById("nl-confetti");
     const playBtn = document.getElementById("nl-play-btn");
     const playIcon = document.getElementById("nl-play-icon");
@@ -340,8 +409,10 @@ const initialEmojis =
     let playing = false;
     let muted = false;
     let runToken = 0;
+    let cancelPendingWait = null;
     let audioCtx = null;
     let activeAudio = null;
+    let activeSpeakFinish = null;
     let availableVoices = [];
     let selectedVoice = null;
     let studioEnabled = Boolean(studioProvider);
@@ -375,7 +446,7 @@ const initialEmojis =
     }
 
     function getAudioCtx() {
-      const Ctx = window.AudioContext || window.webkitAudioContext;
+      const Ctx = window.AudioContext || window["webkitAudioContext"];
       if (!Ctx) return null;
       if (!audioCtx) audioCtx = new Ctx();
       if (audioCtx.state === "suspended") audioCtx.resume();
@@ -433,6 +504,45 @@ const initialEmojis =
       }
     }
 
+    function launchStarBurst(originX = 50, originY = 48, count = 24) {
+      if (!confettiEl) return;
+      const glyphs = ["⭐", "★", "✦", "✨", "🌟"];
+      const colors = ["#fbbf24", "#f59e0b", "#fde047", "#34d399", "#38bdf8", "#f472b6", "#c084fc"];
+      for (let i = 0; i < count; i++) {
+        const star = document.createElement("span");
+        star.className = "nl-star-burst";
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
+        const dist = 75 + Math.random() * 175;
+        star.style.left = `${originX}%`;
+        star.style.top = `${originY}%`;
+        star.style.fontSize = `${18 + Math.round(Math.random() * 20)}px`;
+        star.style.color = colors[i % colors.length];
+        star.style.setProperty("--tx", `${Math.round(Math.cos(angle) * dist)}px`);
+        star.style.setProperty("--ty", `${Math.round(Math.sin(angle) * dist)}px`);
+        star.style.setProperty("--rot", `${Math.round((Math.random() - 0.5) * 420)}deg`);
+        star.style.animationDelay = `${Math.random() * 0.14}s`;
+        star.textContent = glyphs[i % glyphs.length];
+        confettiEl.appendChild(star);
+        setTimeout(() => star.remove(), 1650);
+      }
+    }
+
+    function launchGrandFinale() {
+      playCelebrationFanfare();
+      launchConfetti(65);
+      launchStarBurst(50, 48, 28);
+      setTimeout(() => {
+        launchStarBurst(24, 38, 20);
+        launchStarBurst(76, 38, 20);
+        launchConfetti(42);
+      }, 420);
+      setTimeout(() => {
+        launchStarBurst(50, 32, 26);
+        launchStarBurst(34, 60, 18);
+        launchStarBurst(66, 60, 18);
+      }, 920);
+    }
+
     function earnStar(starIdx) {
       const el = document.getElementById(`nl-star-${starIdx}`);
       if (el) {
@@ -442,10 +552,9 @@ const initialEmojis =
       }
     }
 
-    function setTeacherState({ talking = false, waving = false }) {
-      if (!teacherEl) return;
-      teacherEl.classList.toggle("is-talking", talking);
-      teacherEl.classList.toggle("is-waving", waving);
+    function setVoiceState({ talking = false }) {
+      if (!voicePillEl) return;
+      voicePillEl.classList.toggle("is-talking", talking);
     }
 
     function scoreVoice(v) {
@@ -553,12 +662,19 @@ const initialEmojis =
 
     function stopAllAudio() {
       if (activeAudio) {
+        activeAudio.onended = null;
+        activeAudio.onerror = null;
         activeAudio.pause();
         activeAudio.currentTime = 0;
         activeAudio = null;
       }
       if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-      setTeacherState({ talking: false, waving: false });
+      setVoiceState({ talking: false });
+      if (activeSpeakFinish) {
+        const fn = activeSpeakFinish;
+        activeSpeakFinish = null;
+        fn();
+      }
     }
 
     function wait(ms, token) {
@@ -570,9 +686,9 @@ const initialEmojis =
       if (bubbleEl) bubbleEl.textContent = text;
 
       if (muted) {
-        setTeacherState({ talking: true, waving });
-        const ok = await wait(Math.max(950, text.length * 36), token);
-        setTeacherState({ talking: false, waving: false });
+        setVoiceState({ talking: true });
+        const ok = await wait(Math.max(1250, text.length * 46), token);
+        setVoiceState({ talking: false });
         return ok;
       }
 
@@ -580,45 +696,46 @@ const initialEmojis =
       if (token !== runToken) return false;
       if (audioUrl) {
         return await new Promise((resolve) => {
+          let done = false;
+          const finish = () => {
+            if (done) return;
+            done = true;
+            if (activeSpeakFinish === finish) activeSpeakFinish = null;
+            if (activeAudio === audio) activeAudio = null;
+            setVoiceState({ talking: false });
+            resolve(token === runToken);
+          };
           const audio = new Audio(audioUrl);
           activeAudio = audio;
-          setTeacherState({ talking: true, waving });
-          audio.onended = () => {
-            activeAudio = null;
-            setTeacherState({ talking: false, waving: false });
-            resolve(token === runToken);
-          };
-          audio.onerror = () => {
-            activeAudio = null;
-            setTeacherState({ talking: false, waving: false });
-            resolve(token === runToken);
-          };
-          audio.play().catch(() => {
-            activeAudio = null;
-            setTeacherState({ talking: false, waving: false });
-            resolve(token === runToken);
-          });
+          activeSpeakFinish = finish;
+          setVoiceState({ talking: true });
+          audio.onended = finish;
+          audio.onerror = finish;
+          audio.play().catch(finish);
         });
       }
 
-      if (!("speechSynthesis" in window)) return await wait(1600, token);
+      if (!("speechSynthesis" in window)) return await wait(1800, token);
 
       return await new Promise((resolve) => {
+        let done = false;
+        const finish = () => {
+          if (done) return;
+          done = true;
+          if (activeSpeakFinish === finish) activeSpeakFinish = null;
+          setVoiceState({ talking: false });
+          resolve(token === runToken);
+        };
         const utter = new SpeechSynthesisUtterance(text);
         if (selectedVoice) utter.voice = selectedVoice;
         utter.lang = selectedVoice?.lang || "en-US";
         const isNatural = selectedVoice && /natural|neural/i.test(selectedVoice.name);
-        utter.rate = style === "count" ? 0.94 : 0.92;
-        utter.pitch = isNatural ? 1.07 : 1.14;
-        setTeacherState({ talking: true, waving });
-        utter.onend = () => {
-          setTeacherState({ talking: false, waving: false });
-          resolve(token === runToken);
-        };
-        utter.onerror = () => {
-          setTeacherState({ talking: false, waving: false });
-          resolve(token === runToken);
-        };
+        utter.rate = style === "count" ? 0.82 : 0.84;
+        utter.pitch = isNatural ? 1.04 : 1.08;
+        activeSpeakFinish = finish;
+        setVoiceState({ talking: true });
+        utter.onend = finish;
+        utter.onerror = finish;
         window.speechSynthesis.speak(utter);
       });
     }
@@ -627,8 +744,8 @@ const initialEmojis =
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className =
-        `nl-pop relative inline-flex h-16 w-16 flex-col items-center justify-center rounded-2xl border-2 ${colorClass} shadow-sm hover:scale-110 active:scale-95 transition-transform cursor-pointer`;
-      btn.innerHTML = `<span class="text-3xl leading-none">${emoji}</span><span class="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full bg-emerald-700 text-xs font-black text-white shadow">${num}</span>`;
+        `nl-pop relative inline-flex h-20 w-20 flex-col items-center justify-center rounded-3xl border-2 border-b-[5px] ${colorClass} shadow-md hover:scale-110 active:scale-95 transition-transform cursor-pointer`;
+      btn.innerHTML = `<span class="text-4xl leading-none drop-shadow-sm">${emoji}</span><span class="absolute -top-2.5 -right-2.5 flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-teal-700 text-xs font-black text-white shadow ring-2 ring-white">${num}</span>`;
       btn.addEventListener("click", () => {
         playChime(num - 1);
         if (!muted) {
@@ -642,13 +759,16 @@ const initialEmojis =
     function createSpotlightCard(card, idx) {
       const btn = document.createElement("button");
       btn.type = "button";
+      const hasLabel = Boolean(card.label && card.label.trim());
       btn.className =
-        `nl-pop flex flex-col items-center justify-center gap-1.5 rounded-2xl border-2 ${card.color} px-4 py-3 min-w-[7.5rem] shadow-sm hover:scale-105 active:scale-95 transition-transform cursor-pointer`;
-      btn.innerHTML = `<span class="text-4xl leading-none">${card.icon}</span><span class="text-xs sm:text-sm font-extrabold text-stone-800">${card.label}</span>`;
+        `nl-pop flex flex-col items-center justify-center gap-2 rounded-3xl border-2 border-b-[5px] ${card.color} ${hasLabel ? "px-5 py-4 min-w-[9.25rem]" : "px-7 py-5 min-w-[7.5rem]"} shadow-md hover:scale-105 active:scale-95 transition-transform cursor-pointer`;
+      btn.innerHTML = hasLabel
+        ? `<span class="text-5xl leading-none drop-shadow-sm">${card.icon}</span><span class="text-sm sm:text-base font-black text-stone-800">${card.label}</span>`
+        : `<span class="text-6xl font-black leading-none text-stone-900 drop-shadow-sm">${card.icon}</span>`;
       btn.addEventListener("click", () => {
         playChime(idx);
         stopAllAudio();
-        speak(card.speak, "teacher", runToken);
+        speak(card.tapSpeak || card.speak, "teacher", runToken);
       });
       return btn;
     }
@@ -662,24 +782,209 @@ const initialEmojis =
         prefetchText(next.outro, "celebrate");
       } else if (next.type === "spotlight") {
         prefetchText(next.say, "teacher");
-        next.cards.forEach((c) => prefetchText(c.speak, "teacher"));
+        next.cards.forEach((c) => {
+          prefetchText(c.speak, "teacher");
+          if (c.tapSpeak) prefetchText(c.tapSpeak, "teacher");
+        });
+      } else if (next.type === "trace" || next.type === "hunt") {
+        prefetchText(next.say, "teacher");
+        prefetchText(next.winSay, "celebrate");
       } else if (next.type === "quiz") {
         prefetchText(next.prompt, "teacher");
         prefetchText(next.winSay, "celebrate");
       }
     }
 
+    function clearStepActions() {
+      if (cancelPendingWait) {
+        const fn = cancelPendingWait;
+        cancelPendingWait = null;
+        fn(false);
+      }
+      if (actionsEl) {
+        actionsEl.innerHTML = "";
+        actionsEl.classList.add("hidden");
+        actionsEl.classList.remove("flex");
+      }
+    }
+
+    function waitForStudentContinue({ token, continueLabel = "I said it! Next →", replayText = "", replayStyle = "teacher" }) {
+      if (!actionsEl || token !== runToken) return Promise.resolve(false);
+      clearStepActions();
+      return new Promise((resolve) => {
+        let settled = false;
+        const finish = (proceed) => {
+          if (settled) return;
+          settled = true;
+          cancelPendingWait = null;
+          actionsEl.innerHTML = "";
+          actionsEl.classList.add("hidden");
+          actionsEl.classList.remove("flex");
+          resolve(proceed && token === runToken);
+        };
+        cancelPendingWait = finish;
+
+        if (replayText) {
+          const replayBtn = document.createElement("button");
+          replayBtn.type = "button";
+          replayBtn.className =
+            "nl-pop inline-flex items-center gap-2 rounded-2xl border-2 border-b-4 border-amber-300 bg-amber-50 px-5 py-2.5 text-sm sm:text-base font-black text-amber-900 shadow-sm hover:bg-amber-100 hover:scale-105 active:scale-95 transition cursor-pointer";
+          replayBtn.innerHTML = "<span>🔊</span><span>Hear it again</span>";
+          replayBtn.addEventListener("click", () => {
+            if (token !== runToken) return;
+            stopAllAudio();
+            speak(replayText, replayStyle, token, false);
+          });
+          actionsEl.appendChild(replayBtn);
+        }
+
+        const nextActionBtn = document.createElement("button");
+        nextActionBtn.type = "button";
+        nextActionBtn.className =
+          "nl-pop inline-flex items-center gap-2 rounded-2xl border-2 border-b-4 border-emerald-700 bg-gradient-to-r from-emerald-500 to-teal-500 px-6 py-2.5 text-sm sm:text-base font-black text-white shadow-md hover:from-emerald-400 hover:to-teal-400 hover:scale-105 active:scale-95 transition cursor-pointer";
+        nextActionBtn.textContent = continueLabel;
+        nextActionBtn.addEventListener("click", () => {
+          playChime(4);
+          stopAllAudio();
+          finish(true);
+        });
+        actionsEl.appendChild(nextActionBtn);
+
+        actionsEl.classList.remove("hidden");
+        actionsEl.classList.add("flex");
+      });
+    }
+
+    const cheerLinesNextCard = [
+      "Great job! Now let's try the next one!",
+      "Awesome work! I'm so proud of you! Let's do the next one!",
+      "Yay, you did it! Wonderful job! Now let's keep going!",
+    ];
+    const cheerLineNextStep = "Way to go! Amazing job! Now let's move on to the next part!";
+
+    function waitForPracticeThenNext({ token, cardEl, cardText, isLastCard = false, cardIdx = 0, replayStyle = "teacher" }) {
+      if (!actionsEl || token !== runToken) return Promise.resolve(false);
+      clearStepActions();
+      const cheerText = isLastCard
+        ? cheerLineNextStep
+        : cheerLinesNextCard[cardIdx % cheerLinesNextCard.length];
+      prefetchText(cheerText, "celebrate");
+
+      return new Promise((resolve) => {
+        let settled = false;
+        let celebrating = false;
+        let stage = cardEl.dataset.practiced === "1" ? "confirm" : "practice";
+
+        const finish = (proceed) => {
+          if (settled) return;
+          settled = true;
+          cardEl.removeEventListener("click", onCardTap);
+          cancelPendingWait = null;
+          actionsEl.innerHTML = "";
+          actionsEl.classList.add("hidden");
+          actionsEl.classList.remove("flex");
+          resolve(proceed && token === runToken);
+        };
+        cancelPendingWait = finish;
+
+        const renderButtons = () => {
+          if (settled || celebrating || token !== runToken) return;
+          actionsEl.innerHTML = "";
+
+          const replayBtn = document.createElement("button");
+          replayBtn.type = "button";
+          replayBtn.className =
+            "nl-pop inline-flex items-center gap-2 rounded-2xl border-2 border-b-4 border-amber-300 bg-amber-50 px-5 py-2.5 text-sm sm:text-base font-black text-amber-900 shadow-sm hover:bg-amber-100 hover:scale-105 active:scale-95 transition cursor-pointer";
+          replayBtn.innerHTML = "<span>🔊</span><span>Hear it again</span>";
+          replayBtn.addEventListener("click", () => {
+            if (token !== runToken || celebrating) return;
+            stopAllAudio();
+            speak(cardText, replayStyle, token, false);
+            if (stage === "practice") {
+              stage = "confirm";
+              hintEl.textContent = "Say it out loud, then tap 'I said it!'";
+              renderButtons();
+            }
+          });
+          actionsEl.appendChild(replayBtn);
+
+          if (stage === "practice") {
+            const promptPill = document.createElement("span");
+            promptPill.className =
+              "nl-pop inline-flex items-center gap-2 rounded-2xl border-2 border-dashed border-sky-300 bg-sky-50/90 px-4 py-2.5 text-sm font-extrabold text-sky-900";
+            promptPill.textContent = "👆 Tap the card above to practice";
+            actionsEl.appendChild(promptPill);
+          } else {
+            const saidItBtn = document.createElement("button");
+            saidItBtn.type = "button";
+            saidItBtn.className =
+              "nl-pop inline-flex items-center gap-2 rounded-2xl border-2 border-b-4 border-emerald-700 bg-gradient-to-r from-emerald-500 to-teal-500 px-6 py-2.5 text-sm sm:text-base font-black text-white shadow-md hover:from-emerald-400 hover:to-teal-400 hover:scale-105 active:scale-95 transition cursor-pointer";
+            saidItBtn.innerHTML = "<span>✅</span><span>I said it!</span>";
+            saidItBtn.addEventListener("click", async () => {
+              if (token !== runToken || celebrating) return;
+              celebrating = true;
+              actionsEl.innerHTML = "";
+              actionsEl.classList.add("hidden");
+              actionsEl.classList.remove("flex");
+              playChime(6);
+              launchConfetti(18);
+              hintEl.textContent = "Awesome job!";
+              stopAllAudio();
+              const okCheer = await speak(cheerText, "celebrate", token, true);
+              if (!okCheer) {
+                finish(false);
+                return;
+              }
+              await wait(350, token);
+              finish(true);
+            });
+            actionsEl.appendChild(saidItBtn);
+          }
+
+          actionsEl.classList.remove("hidden");
+          actionsEl.classList.add("flex");
+        };
+
+        const onCardTap = () => {
+          if (stage === "practice" && !celebrating) {
+            stage = "confirm";
+            hintEl.textContent = "Say it out loud, then tap 'I said it!'";
+            renderButtons();
+          }
+        };
+
+        cardEl.addEventListener("click", onCardTap);
+        hintEl.textContent =
+          stage === "confirm"
+            ? "Say it out loud, then tap 'I said it!'"
+            : "Tap the card to hear and practice it!";
+        renderButtons();
+      });
+    }
+
     async function runStep(i, autoAdvance) {
       const token = ++runToken;
+      clearStepActions();
       stopAllAudio();
       const s = steps[i];
       if (!s) return;
 
       stepEl.textContent = `Part ${i + 1} of ${steps.length}`;
       progEl.style.width = `${Math.round(((i + 1) / steps.length) * 100)}%`;
+      if (stageStartWrap) stageStartWrap.classList.add("hidden");
+      if (canvasBoxEl) {
+        const isWideStage = s.type === "hunt" || s.type === "trace";
+        canvasBoxEl.classList.toggle("max-w-3xl", !isWideStage);
+        canvasBoxEl.classList.toggle("max-w-full", isWideStage);
+        canvasBoxEl.classList.toggle("p-5", !isWideStage);
+        canvasBoxEl.classList.toggle("sm:p-6", !isWideStage);
+        canvasBoxEl.classList.toggle("p-2", isWideStage);
+        canvasBoxEl.classList.toggle("sm:p-2.5", isWideStage);
+      }
       quizEl.innerHTML = "";
       quizEl.classList.add("hidden");
       quizEl.classList.remove("flex");
+      objEl.className = "flex flex-wrap items-center justify-center gap-4";
       objEl.innerHTML = "";
 
       prefetchStep(i + 1);
@@ -690,7 +995,7 @@ const initialEmojis =
         hintEl.textContent = s.hint;
         s.emojis.forEach((em, idx) => {
           const span = document.createElement("span");
-          span.className = "text-5xl nl-bounce-soft";
+          span.className = "text-6xl nl-bounce-soft drop-shadow-sm";
           span.style.animationDelay = `${idx * 0.16}s`;
           span.textContent = em;
           objEl.appendChild(span);
@@ -698,9 +1003,16 @@ const initialEmojis =
         playWelcomeJingle();
         const ok = await speak(s.say, "celebrate", token, true);
         if (!ok) return;
-        if (autoAdvance && playing && (await wait(650, token))) {
-          index++;
-          runStep(index, true);
+        if (autoAdvance && playing) {
+          hintEl.textContent = "Tap 'Let's Go!' when you're ready to start!";
+          const go = await waitForStudentContinue({
+            token,
+            continueLabel: "Let's Go! →",
+          });
+          if (go && playing) {
+            index++;
+            runStep(index, true);
+          }
         }
         return;
       }
@@ -709,20 +1021,67 @@ const initialEmojis =
         numEl.textContent = s.badge;
         wordEl.textContent = s.word;
         hintEl.textContent = s.hint;
+
+        // Show a vibrant intro visual while speaking the spotlight intro
+        const introWrap = document.createElement("div");
+        introWrap.className = "nl-pop flex flex-wrap items-center justify-center gap-4";
+        if (s.badge && s.badge.length === 2 && s.badge[0] === s.badge[0].toUpperCase() && s.badge[1] === s.badge[1].toLowerCase()) {
+          introWrap.innerHTML = `
+            <div class="nl-bounce-soft flex flex-col items-center justify-center rounded-3xl border-4 border-amber-300 bg-gradient-to-br from-amber-50 to-amber-100 px-8 py-4 shadow-md">
+              <span class="text-7xl font-black text-amber-700 leading-none">${s.badge[0]}</span>
+              <span class="mt-1 text-xs font-extrabold uppercase tracking-wide text-amber-800">Big ${s.badge[0]}</span>
+            </div>
+            <div class="nl-bounce-soft flex flex-col items-center justify-center rounded-3xl border-4 border-emerald-300 bg-gradient-to-br from-emerald-50 to-emerald-100 px-8 py-4 shadow-md" style="animation-delay:0.22s">
+              <span class="text-7xl font-black text-emerald-700 leading-none">${s.badge[1]}</span>
+              <span class="mt-1 text-xs font-extrabold uppercase tracking-wide text-emerald-800">Little ${s.badge[1]}</span>
+            </div>
+          `;
+        } else {
+          s.cards.forEach((c, idx) => {
+            const tile = document.createElement("span");
+            tile.className = "nl-bounce-soft text-6xl drop-shadow-sm";
+            tile.style.animationDelay = `${idx * 0.16}s`;
+            tile.textContent = c.icon;
+            introWrap.appendChild(tile);
+          });
+        }
+        objEl.appendChild(introWrap);
+
         const okIntro = await speak(s.say, "teacher", token, false);
         if (!okIntro) return;
+        if (!(await wait(450, token))) return;
+        objEl.innerHTML = "";
 
         for (let k = 0; k < s.cards.length; k++) {
           if (token !== runToken) return;
           playChime(k);
-          objEl.appendChild(createSpotlightCard(s.cards[k], k));
+          const cardEl = createSpotlightCard(s.cards[k], k);
+          cardEl.addEventListener("click", () => {
+            cardEl.dataset.practiced = "1";
+          });
+          cardEl.classList.add("nl-card-active");
+          objEl.appendChild(cardEl);
           const okCard = await speak(s.cards[k].speak, "teacher", token, false);
-          if (!okCard) return;
-          if (!(await wait(200, token))) return;
+          if (!okCard) {
+            cardEl.classList.remove("nl-card-active");
+            return;
+          }
+
+          const isLastCard = k === s.cards.length - 1;
+          const proceed = await waitForPracticeThenNext({
+            token,
+            cardEl,
+            cardText: s.cards[k].tapSpeak || s.cards[k].speak,
+            isLastCard,
+            cardIdx: k,
+            replayStyle: "teacher",
+          });
+          cardEl.classList.remove("nl-card-active");
+          if (!proceed) return;
         }
         playCelebrationFanfare();
-        launchConfetti(14);
-        if (autoAdvance && playing && (await wait(700, token))) {
+        launchConfetti(22);
+        if (autoAdvance && playing && (await wait(650, token))) {
           index++;
           runStep(index, true);
         }
@@ -738,25 +1097,1079 @@ const initialEmojis =
 
         const okIntro = await speak(s.intro, "teacher", token, false);
         if (!okIntro) return;
+        if (!(await wait(450, token))) return;
 
         for (let k = 1; k <= s.num; k++) {
           if (token !== runToken) return;
           playChime(k - 1);
-          objEl.appendChild(createCountCard(s.emoji, k, s.color));
+          const countEl = createCountCard(s.emoji, k, s.color);
+          countEl.classList.add("nl-card-active");
+          objEl.appendChild(countEl);
           const okCount = await speak(countWords[k - 1], "count", token, false);
+          countEl.classList.remove("nl-card-active");
           if (!okCount) return;
-          if (!(await wait(140, token))) return;
+          if (!(await wait(420, token))) return;
         }
 
         playCelebrationFanfare();
-        launchConfetti(16);
+        launchConfetti(24);
         const okOutro = await speak(s.outro, "celebrate", token, true);
         if (!okOutro) return;
 
-        if (autoAdvance && playing && (await wait(700, token))) {
-          index++;
-          runStep(index, true);
+        if (autoAdvance && playing) {
+          hintEl.textContent = "Tap any picture to practice again, then press Next when ready!";
+          const proceed = await waitForStudentContinue({
+            token,
+            continueLabel: "Ready! Next →",
+            replayText: s.outro,
+            replayStyle: "celebrate",
+          });
+          if (proceed && playing) {
+            index++;
+            runStep(index, true);
+          }
         }
+        return;
+      }
+
+      if (s.type === "trace") {
+        numEl.textContent = s.badge;
+        wordEl.textContent = s.word;
+        hintEl.textContent = s.hint;
+
+        const wrap = document.createElement("div");
+        wrap.className = "nl-pop flex flex-col items-center gap-3 w-full";
+
+        const activeColor = "#059669";
+        let drawnDistance = 0;
+        let hasDrawn = false;
+
+        // Primary-school lined handwriting canvas (full-stage extra-large for iPad fingers & mouse)
+        const canvasFrame = document.createElement("div");
+        canvasFrame.className =
+          "relative w-full max-w-[820px] rounded-3xl border-4 border-amber-300 bg-white shadow-inner overflow-hidden";
+        const W = 820;
+        const H = 500;
+        const BASELINE_Y = 416;
+        const CAP_TOP_Y = 76;
+        const BOX_H = BASELINE_Y - CAP_TOP_Y;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const canvas = document.createElement("canvas");
+        canvas.width = W * dpr;
+        canvas.height = H * dpr;
+        canvas.style.width = "100%";
+        canvas.style.aspectRatio = `${W} / ${H}`;
+        canvas.style.touchAction = "none";
+        // Native SVG thick green wax crayon cursor (base64 data URI for universal browser support)
+        const crayonSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><g transform="translate(2,30) rotate(-45)"><polygon points="0,0 9,-5 9,5" fill="#059669" stroke="#1c1917" stroke-width="1.6" stroke-linejoin="round"/><rect x="9" y="-5.5" width="22" height="11" rx="2" fill="#059669" stroke="#1c1917" stroke-width="1.6"/><rect x="13" y="-5" width="13" height="10" fill="#ffffff" fill-opacity="0.32"/><rect x="14" y="-5" width="2.2" height="10" fill="#1c1917"/><rect x="24" y="-5" width="2.2" height="10" fill="#1c1917"/></g></svg>';
+        canvas.style.cursor = `url("data:image/svg+xml;base64,${btoa(crayonSvg)}") 2 30, crosshair`;
+        canvas.className = "block select-none";
+        canvasFrame.appendChild(canvas);
+        wrap.appendChild(canvasFrame);
+        objEl.className = "w-full flex flex-col items-center";
+        objEl.appendChild(wrap);
+
+        const ctx = canvas.getContext("2d");
+
+        // Offscreen masks for kid-friendly stroke accuracy detection (coverage + staying near the lines)
+        const inkCanvas = document.createElement("canvas");
+        inkCanvas.width = W;
+        inkCanvas.height = H;
+        const inkCtx = inkCanvas.getContext("2d");
+
+        const targetCanvas = document.createElement("canvas");
+        targetCanvas.width = W;
+        targetCanvas.height = H;
+        const targetCtx = targetCanvas.getContext("2d");
+
+        const zoneCanvas = document.createElement("canvas");
+        zoneCanvas.width = W;
+        zoneCanvas.height = H;
+        const zoneCtx = zoneCanvas.getContext("2d");
+
+        // Geometric school font: extra-large symmetrical capital A and single-story kindergarten lowercase a
+        const guideFont = "700 430px 'Century Gothic', 'Futura', 'Avenir Next', 'Arial Rounded MT Bold', system-ui, sans-serif";
+        if (targetCtx) {
+          targetCtx.font = guideFont;
+          targetCtx.textAlign = "center";
+          targetCtx.textBaseline = "alphabetic";
+          targetCtx.fillStyle = "#000";
+          targetCtx.strokeStyle = "#000";
+          targetCtx.lineWidth = 14;
+          targetCtx.fillText(s.letter, W / 2, BASELINE_Y);
+          targetCtx.strokeText(s.letter, W / 2, BASELINE_Y);
+        }
+        if (zoneCtx) {
+          zoneCtx.font = guideFont;
+          zoneCtx.textAlign = "center";
+          zoneCtx.textBaseline = "alphabetic";
+          zoneCtx.fillStyle = "#000";
+          zoneCtx.strokeStyle = "#000";
+          zoneCtx.lineWidth = 76;
+          zoneCtx.lineJoin = "round";
+          zoneCtx.fillText(s.letter, W / 2, BASELINE_Y);
+          zoneCtx.strokeText(s.letter, W / 2, BASELINE_Y);
+        }
+
+        // Kindergarten stroke-order directional arrow guides (normalized 0..1 across letter box)
+        const STROKE_GUIDES = {
+          A: [[[0.5, 0.05], [0.1, 0.95]], [[0.5, 0.05], [0.9, 0.95]], [[0.24, 0.64], [0.76, 0.64]]],
+          B: [[[0.18, 0.06], [0.18, 0.95]], [[0.18, 0.08], [0.74, 0.14], [0.76, 0.42], [0.2, 0.5]], [[0.2, 0.5], [0.82, 0.58], [0.8, 0.88], [0.18, 0.95]]],
+          C: [[[0.84, 0.2], [0.46, 0.06], [0.14, 0.5], [0.46, 0.94], [0.84, 0.8]]],
+          D: [[[0.18, 0.06], [0.18, 0.95]], [[0.18, 0.08], [0.78, 0.22], [0.82, 0.78], [0.18, 0.94]]],
+          E: [[[0.2, 0.06], [0.2, 0.95]], [[0.2, 0.08], [0.84, 0.08]], [[0.2, 0.5], [0.74, 0.5]], [[0.2, 0.94], [0.86, 0.94]]],
+          F: [[[0.2, 0.06], [0.2, 0.95]], [[0.2, 0.08], [0.84, 0.08]], [[0.2, 0.5], [0.74, 0.5]]],
+          G: [[[0.84, 0.2], [0.46, 0.06], [0.14, 0.5], [0.46, 0.94], [0.84, 0.82], [0.84, 0.54]], [[0.54, 0.54], [0.86, 0.54]]],
+          H: [[[0.18, 0.06], [0.18, 0.95]], [[0.82, 0.06], [0.82, 0.95]], [[0.18, 0.5], [0.82, 0.5]]],
+          I: [[[0.5, 0.06], [0.5, 0.95]], [[0.2, 0.08], [0.8, 0.08]], [[0.2, 0.94], [0.8, 0.94]]],
+          J: [[[0.66, 0.06], [0.66, 0.78], [0.42, 0.95], [0.18, 0.82]], [[0.28, 0.08], [0.86, 0.08]]],
+          K: [[[0.18, 0.06], [0.18, 0.95]], [[0.82, 0.08], [0.2, 0.52]], [[0.24, 0.48], [0.84, 0.95]]],
+          L: [[[0.2, 0.06], [0.2, 0.94], [0.84, 0.94]]],
+          M: [[[0.12, 0.06], [0.12, 0.95]], [[0.12, 0.08], [0.5, 0.72], [0.88, 0.08]], [[0.88, 0.06], [0.88, 0.95]]],
+          N: [[[0.18, 0.06], [0.18, 0.95]], [[0.18, 0.08], [0.82, 0.94]], [[0.82, 0.06], [0.82, 0.95]]],
+          O: [[[0.5, 0.06], [0.14, 0.5], [0.5, 0.95], [0.86, 0.5], [0.54, 0.08]]],
+          P: [[[0.2, 0.06], [0.2, 0.95]], [[0.2, 0.08], [0.78, 0.16], [0.78, 0.48], [0.2, 0.54]]],
+          Q: [[[0.5, 0.06], [0.14, 0.5], [0.5, 0.95], [0.86, 0.5], [0.54, 0.08]], [[0.58, 0.72], [0.9, 0.98]]],
+          R: [[[0.2, 0.06], [0.2, 0.95]], [[0.2, 0.08], [0.78, 0.16], [0.78, 0.48], [0.2, 0.54]], [[0.46, 0.52], [0.84, 0.95]]],
+          S: [[[0.8, 0.16], [0.46, 0.06], [0.2, 0.26], [0.52, 0.5], [0.82, 0.74], [0.5, 0.95], [0.18, 0.84]]],
+          T: [[[0.12, 0.08], [0.88, 0.08]], [[0.5, 0.08], [0.5, 0.95]]],
+          U: [[[0.18, 0.06], [0.18, 0.74], [0.5, 0.95], [0.82, 0.74], [0.82, 0.06]]],
+          V: [[[0.12, 0.06], [0.5, 0.95]], [[0.88, 0.06], [0.5, 0.95]]],
+          W: [[[0.08, 0.06], [0.28, 0.95], [0.5, 0.34], [0.72, 0.95], [0.92, 0.06]]],
+          X: [[[0.16, 0.06], [0.84, 0.95]], [[0.84, 0.06], [0.16, 0.95]]],
+          Y: [[[0.14, 0.06], [0.5, 0.52]], [[0.86, 0.06], [0.5, 0.52]], [[0.5, 0.52], [0.5, 0.95]]],
+          Z: [[[0.16, 0.08], [0.84, 0.08], [0.16, 0.94], [0.84, 0.94]]],
+          a: [[[0.74, 0.46], [0.44, 0.36], [0.16, 0.66], [0.44, 0.95], [0.74, 0.8]], [[0.78, 0.38], [0.78, 0.96]]],
+          b: [[[0.2, 0.06], [0.2, 0.95]], [[0.22, 0.5], [0.56, 0.38], [0.84, 0.66], [0.54, 0.95], [0.22, 0.84]]],
+          c: [[[0.82, 0.46], [0.48, 0.36], [0.16, 0.66], [0.48, 0.95], [0.82, 0.84]]],
+          d: [[[0.76, 0.46], [0.44, 0.36], [0.16, 0.66], [0.44, 0.95], [0.76, 0.82]], [[0.8, 0.06], [0.8, 0.96]]],
+          e: [[[0.2, 0.66], [0.82, 0.64], [0.74, 0.4], [0.44, 0.36], [0.16, 0.66], [0.48, 0.95], [0.82, 0.86]]],
+          f: [[[0.76, 0.12], [0.46, 0.06], [0.4, 0.3], [0.4, 0.95]], [[0.18, 0.42], [0.74, 0.42]]],
+          g: [[[0.76, 0.46], [0.44, 0.36], [0.16, 0.64], [0.46, 0.9], [0.76, 0.78]], [[0.78, 0.38], [0.78, 1.06], [0.48, 1.18], [0.2, 1.08]]],
+          h: [[[0.2, 0.06], [0.2, 0.95]], [[0.22, 0.52], [0.54, 0.38], [0.8, 0.56], [0.8, 0.95]]],
+          i: [[[0.5, 0.38], [0.5, 0.95]], [[0.5, 0.16], [0.5, 0.22]]],
+          j: [[[0.62, 0.38], [0.62, 1.06], [0.36, 1.18], [0.16, 1.08]], [[0.62, 0.16], [0.62, 0.22]]],
+          k: [[[0.2, 0.06], [0.2, 0.95]], [[0.78, 0.38], [0.24, 0.68]], [[0.32, 0.64], [0.82, 0.95]]],
+          l: [[[0.5, 0.06], [0.5, 0.95]]],
+          m: [[[0.12, 0.38], [0.12, 0.95]], [[0.14, 0.5], [0.34, 0.38], [0.5, 0.54], [0.5, 0.95]], [[0.52, 0.5], [0.72, 0.38], [0.88, 0.54], [0.88, 0.95]]],
+          n: [[[0.2, 0.38], [0.2, 0.95]], [[0.22, 0.52], [0.54, 0.38], [0.8, 0.56], [0.8, 0.95]]],
+          o: [[[0.5, 0.36], [0.16, 0.66], [0.5, 0.95], [0.84, 0.66], [0.54, 0.38]]],
+          p: [[[0.2, 0.38], [0.2, 1.18]], [[0.22, 0.5], [0.56, 0.38], [0.84, 0.66], [0.54, 0.92], [0.22, 0.82]]],
+          q: [[[0.76, 0.46], [0.44, 0.36], [0.16, 0.64], [0.46, 0.92], [0.76, 0.8]], [[0.78, 0.38], [0.78, 1.18]]],
+          r: [[[0.24, 0.38], [0.24, 0.95]], [[0.26, 0.54], [0.54, 0.38], [0.82, 0.44]]],
+          s: [[[0.78, 0.44], [0.48, 0.36], [0.22, 0.5], [0.52, 0.66], [0.8, 0.82], [0.48, 0.95], [0.18, 0.86]]],
+          t: [[[0.48, 0.14], [0.48, 0.94], [0.72, 0.92]], [[0.22, 0.42], [0.76, 0.42]]],
+          u: [[[0.2, 0.38], [0.2, 0.82], [0.48, 0.95], [0.78, 0.8]], [[0.8, 0.38], [0.8, 0.95]]],
+          v: [[[0.16, 0.38], [0.5, 0.95]], [[0.84, 0.38], [0.5, 0.95]]],
+          w: [[[0.08, 0.38], [0.28, 0.95], [0.5, 0.52], [0.72, 0.95], [0.92, 0.38]]],
+          x: [[[0.18, 0.38], [0.82, 0.95]], [[0.82, 0.38], [0.18, 0.95]]],
+          y: [[[0.18, 0.38], [0.5, 0.88]], [[0.82, 0.38], [0.36, 1.18]]],
+          z: [[[0.18, 0.4], [0.82, 0.4], [0.18, 0.94], [0.82, 0.94]]],
+        };
+
+        const strokeColors = ["#e11d48", "#0284c7", "#d97706", "#7c3aed"];
+        const rawStrokes = STROKE_GUIDES[s.letter] || [];
+
+        // Map normalized stroke points onto the measured glyph box
+        const mapStrokes = () => {
+          if (!ctx || !rawStrokes.length) return [];
+          ctx.save();
+          ctx.font = guideFont;
+          const m = ctx.measureText(s.letter);
+          ctx.restore();
+          const glyphW = Math.max(m.width || 160, 100);
+          const left = W / 2 - glyphW / 2;
+          const top = CAP_TOP_Y;
+          const boxH = BOX_H;
+          return rawStrokes.map((pts) =>
+            pts.map(([nx, ny]) => ({
+              x: left + nx * glyphW,
+              y: top + ny * boxH,
+            })),
+          );
+        };
+
+        const mappedStrokes = mapStrokes();
+
+        // Sample evenly spaced checkpoints along a polyline for per-stroke progress & animated guide dot
+        const samplePolyline = (pts, count = 18) => {
+          if (!pts || pts.length < 2) return [];
+          const segLens = [];
+          let total = 0;
+          for (let i = 1; i < pts.length; i++) {
+            const d = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+            segLens.push(d);
+            total += d;
+          }
+          if (total < 1) return [pts[0]];
+          const out = [];
+          for (let sIdx = 0; sIdx < count; sIdx++) {
+            const targetDist = (sIdx / (count - 1)) * total;
+            let acc = 0;
+            for (let i = 0; i < segLens.length; i++) {
+              if (acc + segLens[i] >= targetDist || i === segLens.length - 1) {
+                const t = segLens[i] > 0 ? Math.min(1, Math.max(0, (targetDist - acc) / segLens[i])) : 0;
+                out.push({
+                  x: pts[i].x + (pts[i + 1].x - pts[i].x) * t,
+                  y: pts[i].y + (pts[i + 1].y - pts[i].y) * t,
+                });
+                break;
+              }
+              acc += segLens[i];
+            }
+          }
+          return out;
+        };
+
+        const strokeCheckpoints = mappedStrokes.map((pts) => samplePolyline(pts, 18));
+
+        // Persistent colored crayon canvas (kept separate so animated guide arrow draws cleanly on top)
+        const displayInkCanvas = document.createElement("canvas");
+        displayInkCanvas.width = W * dpr;
+        displayInkCanvas.height = H * dpr;
+        const displayInkCtx = displayInkCanvas.getContext("2d");
+
+        let activeStrokeIdx = 0;
+        let hitSet = new Set();
+        let completedAll = false;
+        let evaluatingRetry = false;
+        let drawing = false;
+        let animFrameId = 0;
+        let animStart = performance.now();
+        let hoverPt = null;
+
+        const drawSingleArrow = (pts, idx, animPhase) => {
+          if (!ctx || !pts || pts.length < 2) return;
+          const color = strokeColors[idx % strokeColors.length];
+          ctx.save();
+
+          // Dashed directional guide path
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 5;
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+          ctx.setLineDash([9, 9]);
+          ctx.lineDashOffset = -animPhase * 36;
+          ctx.beginPath();
+          ctx.moveTo(pts[0].x, pts[0].y);
+          for (let i = 1; i < pts.length; i++) {
+            ctx.lineTo(pts[i].x, pts[i].y);
+          }
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Arrowhead at the end of the stroke
+          const prev = pts[pts.length - 2];
+          const end = pts[pts.length - 1];
+          const angle = Math.atan2(end.y - prev.y, end.x - prev.x);
+          const headLen = 18;
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.moveTo(end.x, end.y);
+          ctx.lineTo(end.x - headLen * Math.cos(angle - Math.PI / 6), end.y - headLen * Math.sin(angle - Math.PI / 6));
+          ctx.lineTo(end.x - headLen * Math.cos(angle + Math.PI / 6), end.y - headLen * Math.sin(angle + Math.PI / 6));
+          ctx.closePath();
+          ctx.fill();
+
+          // Gliding glowing dot showing the child the exact motion along this stroke
+          const samples = strokeCheckpoints[idx];
+          if (samples && samples.length > 1) {
+            const pIdx = Math.min(samples.length - 1, Math.floor((animPhase % 1) * samples.length));
+            const gp = samples[pIdx];
+            ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+            ctx.beginPath();
+            ctx.arc(gp.x, gp.y, 12, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(gp.x, gp.y, 8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Pulsing numbered start circle (1, 2, 3...)
+          const start = pts[0];
+          const pulse = 1 + 0.14 * Math.sin(animPhase * Math.PI * 2);
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.arc(start.x, start.y, 15 * pulse, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = "#ffffff";
+          ctx.stroke();
+
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "900 17px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(String(idx + 1), start.x, start.y + 0.5);
+
+          ctx.restore();
+        };
+
+        const drawDemoHand = (x, y, alpha = 0.95) => {
+          if (!ctx) return;
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+          // Soft golden glow right under the fingertip
+          ctx.beginPath();
+          ctx.arc(x, y, 16, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(251, 191, 36, 0.38)";
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(x, y, 8, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(245, 158, 11, 0.72)";
+          ctx.fill();
+
+          // Cute pointing hand positioned so the index fingertip touches (x, y)
+          ctx.font = "44px 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "top";
+          ctx.shadowColor = "rgba(0, 0, 0, 0.18)";
+          ctx.shadowBlur = 8;
+          ctx.shadowOffsetY = 4;
+          ctx.fillText("👆", x + 3, y - 2);
+          ctx.restore();
+        };
+
+        const drawRemainingHandDemo = (now) => {
+          if (!ctx || completedAll || activeStrokeIdx >= mappedStrokes.length) return;
+          const remainingCount = mappedStrokes.length - activeStrokeIdx;
+          if (remainingCount <= 0) return;
+
+          // Each remaining stroke takes 1150ms to trace + 350ms pause before the next stroke
+          const STROKE_DRAW_MS = 1150;
+          const STROKE_PAUSE_MS = 350;
+          const SLOT_MS = STROKE_DRAW_MS + STROKE_PAUSE_MS;
+          const CYCLE_MS = remainingCount * SLOT_MS + 450;
+          const elapsed = (now - animStart) % CYCLE_MS;
+          const slotIdx = Math.min(remainingCount - 1, Math.floor(elapsed / SLOT_MS));
+          const inSlotMs = elapsed - slotIdx * SLOT_MS;
+          const strokeIdx = activeStrokeIdx + slotIdx;
+          const samples = strokeCheckpoints[strokeIdx];
+          if (!samples || samples.length < 2) return;
+
+          // Smooth ease-in-out progress along this stroke (0..1)
+          const rawT = Math.min(1, Math.max(0, inSlotMs / STROKE_DRAW_MS));
+          const easedT = rawT < 0.5 ? 2 * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 2) / 2;
+          const exactIdx = easedT * (samples.length - 1);
+          const low = Math.floor(exactIdx);
+          const high = Math.min(samples.length - 1, low + 1);
+          const frac = exactIdx - low;
+          const curX = samples[low].x + (samples[high].x - samples[low].x) * frac;
+          const curY = samples[low].y + (samples[high].y - samples[low].y) * frac;
+
+          const demoAlpha = drawing ? 0.18 : 0.92;
+          const color = strokeColors[strokeIdx % strokeColors.length];
+
+          // Draw a translucent glowing "fill-in" trail behind the demonstrating hand
+          ctx.save();
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.globalAlpha = drawing ? 0.12 : 0.34;
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 22;
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+          ctx.beginPath();
+          ctx.moveTo(samples[0].x, samples[0].y);
+          for (let i = 1; i <= low; i++) {
+            ctx.lineTo(samples[i].x, samples[i].y);
+          }
+          ctx.lineTo(curX, curY);
+          ctx.stroke();
+          ctx.restore();
+
+          // Draw the pointing hand gliding along the stroke
+          if (elapsed < remainingCount * SLOT_MS) {
+            drawDemoHand(curX, curY, demoAlpha);
+          }
+        };
+
+        const paintTraceCanvas = (now = performance.now()) => {
+          if (!ctx) return;
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.clearRect(0, 0, W, H);
+
+          // Sky, middle dashed, and grass handwriting guide lines
+          ctx.save();
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = "#bae6fd";
+          ctx.beginPath();
+          ctx.moveTo(22, CAP_TOP_Y - 8);
+          ctx.lineTo(W - 22, CAP_TOP_Y - 8);
+          ctx.stroke();
+
+          ctx.strokeStyle = "#fcd34d";
+          ctx.setLineDash([9, 9]);
+          ctx.beginPath();
+          ctx.moveTo(22, Math.round(CAP_TOP_Y + BOX_H * 0.48));
+          ctx.lineTo(W - 22, Math.round(CAP_TOP_Y + BOX_H * 0.48));
+          ctx.stroke();
+
+          ctx.setLineDash([]);
+          ctx.strokeStyle = "#6ee7b7";
+          ctx.beginPath();
+          ctx.moveTo(22, BASELINE_Y);
+          ctx.lineTo(W - 22, BASELINE_Y);
+          ctx.stroke();
+
+          // Big faint trace guide letter
+          ctx.font = guideFont;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "alphabetic";
+          ctx.fillStyle = "rgba(16, 185, 129, 0.11)";
+          ctx.fillText(s.letter, W / 2, BASELINE_Y);
+          ctx.strokeStyle = "rgba(15, 118, 110, 0.42)";
+          ctx.lineWidth = 3.5;
+          ctx.setLineDash([10, 8]);
+          ctx.strokeText(s.letter, W / 2, BASELINE_Y);
+          ctx.restore();
+
+          // Draw the child's colored crayon ink
+          ctx.save();
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.drawImage(displayInkCanvas, 0, 0);
+          ctx.restore();
+
+          // Draw ONLY the current active directional arrow (one at a time!)
+          if (!completedAll && activeStrokeIdx < mappedStrokes.length) {
+            const phase = ((now - animStart) % 1800) / 1800;
+            drawSingleArrow(mappedStrokes[activeStrokeIdx], activeStrokeIdx, phase);
+            // Animated pointing hand demonstrating all remaining strokes in repeat!
+            drawRemainingHandDemo(now);
+          }
+
+          // Subtle target ring at the crayon tip while drawing or hovering on touch/mouse
+          if (hoverPt && !completedAll) {
+            ctx.save();
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.beginPath();
+            ctx.arc(hoverPt.x, hoverPt.y, drawing ? 10 : 7, 0, Math.PI * 2);
+            ctx.fillStyle = "rgba(5, 150, 105, 0.25)";
+            ctx.fill();
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = activeColor;
+            ctx.stroke();
+            ctx.restore();
+          }
+        };
+
+        const renderTraceFrame = (now = performance.now()) => {
+          paintTraceCanvas(now);
+          if (token === runToken && !completedAll) {
+            animFrameId = requestAnimationFrame(renderTraceFrame);
+          } else {
+            animFrameId = 0;
+          }
+        };
+
+        const drawGuide = () => {
+          if (inkCtx) inkCtx.clearRect(0, 0, W, H);
+          if (displayInkCtx) {
+            displayInkCtx.setTransform(1, 0, 0, 1, 0, 0);
+            displayInkCtx.clearRect(0, 0, W * dpr, H * dpr);
+          }
+          activeStrokeIdx = 0;
+          hitSet = new Set();
+          completedAll = false;
+          evaluatingRetry = false;
+          drawing = false;
+          animStart = performance.now();
+          if (animFrameId) cancelAnimationFrame(animFrameId);
+          renderTraceFrame();
+        };
+        drawGuide();
+
+        const targetData = targetCtx ? targetCtx.getImageData(0, 0, W, H).data : null;
+        const zoneData = zoneCtx ? zoneCtx.getImageData(0, 0, W, H).data : null;
+
+        const evaluateTrace = () => {
+          if (!inkCtx || !targetData || !zoneData) return { ok: true, reason: "ok" };
+          const inkData = inkCtx.getImageData(0, 0, W, H).data;
+          let targetPixels = 0;
+          let coveredTarget = 0;
+          let userPixels = 0;
+          let onTrackUser = 0;
+
+          for (let y = 0; y < H; y += 2) {
+            for (let x = 0; x < W; x += 2) {
+              const a = (y * W + x) * 4 + 3;
+              const isTarget = targetData[a] > 40;
+              const isZone = zoneData[a] > 40;
+              const isUser = inkData[a] > 40;
+
+              if (isTarget) {
+                targetPixels++;
+                if (isUser) coveredTarget++;
+              }
+              if (isUser) {
+                userPixels++;
+                if (isZone) onTrackUser++;
+              }
+            }
+          }
+
+          const coverage = targetPixels > 0 ? coveredTarget / targetPixels : 1;
+          const precision = userPixels > 0 ? onTrackUser / userPixels : 0;
+
+          if (precision < 0.66) return { ok: false, reason: "outside" };
+          if (coverage < 0.56) return { ok: false, reason: "incomplete" };
+          return { ok: true, reason: "ok" };
+        };
+
+        let retryCount = 0;
+
+        const promptTryOneMoreTime = async (reason) => {
+          if (evaluatingRetry || token !== runToken) return;
+          evaluatingRetry = true;
+          drawing = false;
+          lastPt = null;
+          retryCount++;
+          playTone(392, 0.22, 0, "sine", 0.12);
+          const retrySay =
+            retryCount === 1
+              ? reason === "outside"
+                ? "Good effort! Some lines went outside the letter. How about we try it again, one more time, nice and carefully!"
+                : "Good try! Make sure to trace all the way along the letter. How about we try it again, one more time!"
+              : "You're getting closer! Let's try one last time staying right on the dashed lines!";
+          hintEl.textContent =
+            retryCount === 1
+              ? "Good effort! Let's try one more time staying close to the lines."
+              : "Almost there! One last careful try on the dashed lines.";
+          stopAllAudio();
+          const okRetry = await speak(retrySay, "teacher", token, false);
+          if (!okRetry || token !== runToken) return;
+          drawnDistance = 0;
+          hasDrawn = false;
+          evaluatingRetry = false;
+          drawGuide();
+          hintEl.textContent = s.hint;
+          renderTraceActions();
+        };
+
+        const showTraceFinishConfirmation = async (wasAccurate) => {
+          if (completedAll || token !== runToken) return;
+          completedAll = true;
+          if (animFrameId) cancelAnimationFrame(animFrameId);
+          paintTraceCanvas();
+          playCelebrationFanfare();
+          launchConfetti(wasAccurate ? 36 : 20);
+          hintEl.textContent = wasAccurate
+            ? "Awesome tracing! Tap 'I did it!' to move on."
+            : "Great effort practicing! Tap 'I did it!' to keep going.";
+          stopAllAudio();
+          const finishSay = wasAccurate
+            ? s.winSay
+            : `Great effort practicing! You worked so hard! Tap I did it to keep going!`;
+          const okSay = await speak(finishSay, "celebrate", token, true);
+          if (!okSay || token !== runToken) return;
+
+          if (actionsEl) {
+            actionsEl.innerHTML = "";
+            const tryAgainBtn = document.createElement("button");
+            tryAgainBtn.type = "button";
+            tryAgainBtn.className =
+              "nl-pop inline-flex items-center gap-1.5 rounded-2xl border-2 border-b-4 border-amber-300 bg-amber-50 px-5 py-2.5 text-sm font-black text-amber-900 shadow-sm hover:bg-amber-100 hover:scale-105 active:scale-95 transition cursor-pointer";
+            tryAgainBtn.innerHTML = "<span>🔄</span><span>Practice again</span>";
+            tryAgainBtn.addEventListener("click", () => {
+              if (token !== runToken) return;
+              drawnDistance = 0;
+              hasDrawn = false;
+              drawGuide();
+              hintEl.textContent = s.hint;
+              renderTraceActions();
+            });
+            actionsEl.appendChild(tryAgainBtn);
+
+            const confirmBtn = document.createElement("button");
+            confirmBtn.type = "button";
+            confirmBtn.className =
+              "nl-pop inline-flex items-center gap-2 rounded-2xl border-2 border-b-4 border-emerald-700 bg-gradient-to-r from-emerald-500 to-teal-500 px-7 py-2.5 text-base font-black text-white shadow-md hover:from-emerald-400 hover:to-teal-400 hover:scale-105 active:scale-95 transition cursor-pointer";
+            confirmBtn.innerHTML = "<span>✅</span><span>I did it! Next →</span>";
+            confirmBtn.addEventListener("click", () => {
+              if (token !== runToken) return;
+              playChime(6);
+              clearStepActions();
+              stopAllAudio();
+              if (playing) {
+                index++;
+                runStep(index, true);
+              }
+            });
+            actionsEl.appendChild(confirmBtn);
+            actionsEl.classList.remove("hidden");
+            actionsEl.classList.add("flex");
+          }
+        };
+
+        const celebrateTraceWin = () => showTraceFinishConfirmation(true);
+
+        // Action buttons (Hear again, Clear, and stroke progress / I drew it!)
+        const renderTraceActions = () => {
+          if (!actionsEl || token !== runToken) return;
+          actionsEl.innerHTML = "";
+
+          const hearBtn = document.createElement("button");
+          hearBtn.type = "button";
+          hearBtn.className =
+            "nl-pop inline-flex items-center gap-1.5 rounded-2xl border-2 border-b-4 border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-black text-amber-900 shadow-sm hover:bg-amber-100 hover:scale-105 active:scale-95 transition cursor-pointer";
+          hearBtn.innerHTML = "<span>🔊</span><span>Hear again</span>";
+          hearBtn.addEventListener("click", () => {
+            if (token !== runToken) return;
+            stopAllAudio();
+            speak(s.say, "teacher", token, false);
+          });
+          actionsEl.appendChild(hearBtn);
+
+          const clearBtn = document.createElement("button");
+          clearBtn.type = "button";
+          clearBtn.className =
+            "nl-pop inline-flex items-center gap-1.5 rounded-2xl border-2 border-b-4 border-stone-300 bg-white px-4 py-2.5 text-sm font-black text-stone-700 shadow-sm hover:bg-stone-50 hover:scale-105 active:scale-95 transition cursor-pointer";
+          clearBtn.innerHTML = "<span>🧹</span><span>Clear</span>";
+          clearBtn.addEventListener("click", () => {
+            drawnDistance = 0;
+            hasDrawn = false;
+            drawGuide();
+            hintEl.textContent = s.hint;
+            renderTraceActions();
+          });
+          actionsEl.appendChild(clearBtn);
+
+          if (mappedStrokes.length > 0 && !completedAll) {
+            const promptPill = document.createElement("span");
+            promptPill.className =
+              "inline-flex items-center gap-1.5 rounded-2xl border-2 border-dashed border-sky-300 bg-sky-50/90 px-4 py-2.5 text-sm font-extrabold text-sky-900";
+            promptPill.textContent = `👆 Follow arrow ${activeStrokeIdx + 1} of ${mappedStrokes.length}`;
+            actionsEl.appendChild(promptPill);
+          } else if (!hasDrawn) {
+            const isLower = s.letter === s.letter.toLowerCase() && s.letter !== s.letter.toUpperCase();
+            const promptPill = document.createElement("span");
+            promptPill.className =
+              "inline-flex items-center gap-1.5 rounded-2xl border-2 border-dashed border-sky-300 bg-sky-50/90 px-4 py-2.5 text-sm font-extrabold text-sky-900";
+            promptPill.textContent = `👆 Trace ${isLower ? "little" : "big"} ${s.letter} above!`;
+            actionsEl.appendChild(promptPill);
+          } else {
+            const doneBtn = document.createElement("button");
+            doneBtn.type = "button";
+            doneBtn.className =
+              "nl-pop inline-flex items-center gap-2 rounded-2xl border-2 border-b-4 border-emerald-700 bg-gradient-to-r from-emerald-500 to-teal-500 px-6 py-2.5 text-sm sm:text-base font-black text-white shadow-md hover:from-emerald-400 hover:to-teal-400 hover:scale-105 active:scale-95 transition cursor-pointer";
+            doneBtn.innerHTML = "<span>✅</span><span>I drew it!</span>";
+            doneBtn.addEventListener("click", async () => {
+              if (token !== runToken) return;
+              const check = evaluateTrace();
+              if (!check.ok) {
+                playTone(300, 0.24, 0, "sine", 0.13);
+                canvasFrame.classList.add("nl-wobble", "border-rose-400");
+                setTimeout(() => canvasFrame.classList.remove("nl-wobble", "border-rose-400"), 520);
+                const retrySay =
+                  check.reason === "outside"
+                    ? "Oops, good try! Try to stay close to the dashed lines. Let's try again!"
+                    : "Almost! Make sure you trace the whole letter carefully. Let's try again!";
+                hintEl.textContent =
+                  check.reason === "outside"
+                    ? "Oops! Stay close to the dashed lines and try again!"
+                    : "Almost! Trace the whole letter carefully and try again!";
+                drawnDistance = 0;
+                hasDrawn = false;
+                drawGuide();
+                renderTraceActions();
+                stopAllAudio();
+                speak(retrySay, "teacher", token, false);
+                return;
+              }
+              doneBtn.disabled = true;
+              celebrateTraceWin();
+            });
+            actionsEl.appendChild(doneBtn);
+          }
+
+          actionsEl.classList.remove("hidden");
+          actionsEl.classList.add("flex");
+        };
+
+        let lastPt = null;
+        let strokeStartSnapshot = null;
+        const getPt = (e) => {
+          const rect = canvas.getBoundingClientRect();
+          return {
+            x: ((e.clientX - rect.left) / rect.width) * W,
+            y: ((e.clientY - rect.top) / rect.height) * H,
+          };
+        };
+
+        const trackStrokePoint = (pt) => {
+          if (completedAll || evaluatingRetry || activeStrokeIdx >= strokeCheckpoints.length) return;
+          const samples = strokeCheckpoints[activeStrokeIdx];
+          if (!samples || !samples.length) return;
+          for (let i = 0; i < samples.length; i++) {
+            const d = Math.hypot(pt.x - samples[i].x, pt.y - samples[i].y);
+            if (d <= 68) hitSet.add(i);
+          }
+        };
+
+        const checkActiveStrokeComplete = () => {
+          if (completedAll || evaluatingRetry || activeStrokeIdx >= strokeCheckpoints.length) return;
+          const samples = strokeCheckpoints[activeStrokeIdx];
+          if (!samples || !samples.length) return;
+          const ratio = hitSet.size / samples.length;
+          const lastIdx = samples.length - 1;
+          const reachedEnd =
+            hitSet.has(lastIdx) || hitSet.has(Math.max(0, lastIdx - 1)) || hitSet.has(Math.max(0, lastIdx - 2));
+
+          // Wait until the student finishes the stroke (pointerup) and reaches the end of the arrow
+          if (ratio >= 0.7 && reachedEnd) {
+            playChime(activeStrokeIdx + 2);
+            activeStrokeIdx++;
+            hitSet = new Set();
+            animStart = performance.now();
+
+            if (activeStrokeIdx >= mappedStrokes.length) {
+              // All strokes finished: check overall penmanship quality (recommend up to 2 retries, then confirm with "I did it!")
+              const check = evaluateTrace();
+              if (check.ok) {
+                showTraceFinishConfirmation(true);
+              } else if (retryCount < 2) {
+                promptTryOneMoreTime(check.reason);
+              } else {
+                showTraceFinishConfirmation(false);
+              }
+            } else {
+              hintEl.textContent = `Great stroke! Now follow arrow ${activeStrokeIdx + 1}!`;
+              renderTraceActions();
+            }
+          }
+        };
+
+        canvas.addEventListener("pointerdown", (e) => {
+          if (completedAll || evaluatingRetry) return;
+          e.preventDefault();
+          drawing = true;
+          try {
+            canvas.setPointerCapture(e.pointerId);
+          } catch {}
+          lastPt = getPt(e);
+          hoverPt = lastPt;
+          trackStrokePoint(lastPt);
+          if (displayInkCtx) {
+            displayInkCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            displayInkCtx.fillStyle = activeColor;
+            displayInkCtx.beginPath();
+            displayInkCtx.arc(lastPt.x, lastPt.y, 16, 0, Math.PI * 2);
+            displayInkCtx.fill();
+          }
+          if (inkCtx) {
+            inkCtx.fillStyle = "#000";
+            inkCtx.beginPath();
+            inkCtx.arc(lastPt.x, lastPt.y, 14, 0, Math.PI * 2);
+            inkCtx.fill();
+          }
+          paintTraceCanvas();
+        });
+
+        canvas.addEventListener("pointermove", (e) => {
+          const pt = getPt(e);
+          hoverPt = pt;
+          if (!drawing || !lastPt || completedAll || evaluatingRetry) return;
+          e.preventDefault();
+          const dx = pt.x - lastPt.x;
+          const dy = pt.y - lastPt.y;
+          drawnDistance += Math.hypot(dx, dy);
+          trackStrokePoint(pt);
+
+          if (displayInkCtx) {
+            displayInkCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            displayInkCtx.strokeStyle = activeColor;
+            displayInkCtx.lineWidth = 32;
+            displayInkCtx.lineCap = "round";
+            displayInkCtx.lineJoin = "round";
+            displayInkCtx.beginPath();
+            displayInkCtx.moveTo(lastPt.x, lastPt.y);
+            displayInkCtx.lineTo(pt.x, pt.y);
+            displayInkCtx.stroke();
+          }
+
+          if (inkCtx) {
+            inkCtx.strokeStyle = "#000";
+            inkCtx.lineWidth = 34;
+            inkCtx.lineCap = "round";
+            inkCtx.lineJoin = "round";
+            inkCtx.beginPath();
+            inkCtx.moveTo(lastPt.x, lastPt.y);
+            inkCtx.lineTo(pt.x, pt.y);
+            inkCtx.stroke();
+          }
+
+          lastPt = pt;
+          paintTraceCanvas();
+
+          if (!hasDrawn && drawnDistance > 45) {
+            hasDrawn = true;
+            if (!mappedStrokes.length) {
+              playChime(5);
+              hintEl.textContent = "Keep tracing the whole letter, then tap 'I drew it!'";
+              renderTraceActions();
+            }
+          }
+        });
+
+        const endDraw = () => {
+          if (!drawing) return;
+          drawing = false;
+          lastPt = null;
+          checkActiveStrokeComplete();
+        };
+        canvas.addEventListener("pointerup", endDraw);
+        canvas.addEventListener("pointercancel", endDraw);
+        canvas.addEventListener("pointerleave", () => {
+          if (!drawing) hoverPt = null;
+        });
+
+        renderTraceActions();
+        await speak(s.say, "teacher", token, false);
+        return;
+      }
+
+      if (s.type === "hunt") {
+        numEl.textContent = s.badge;
+        wordEl.textContent = s.word;
+        hintEl.textContent = s.hint;
+
+        const totalTarget = s.count || 5;
+        let foundCount = 0;
+        let wonHunt = false;
+
+        // Compact floating star tracker tucked into the top-left corner inside the park scene
+        const cornerTracker = document.createElement("div");
+        cornerTracker.className =
+          "absolute top-3 left-3 z-20 inline-flex items-center gap-1.5 rounded-full bg-white/90 backdrop-blur-sm border-2 border-amber-300 px-3 py-1 shadow-md";
+        const renderTracker = () => {
+          const stars = Array.from({ length: totalTarget }, (_, idx) =>
+            idx < foundCount
+              ? '<span class="text-amber-400 text-base leading-none">★</span>'
+              : '<span class="text-stone-300 text-base leading-none">★</span>',
+          ).join("");
+          cornerTracker.innerHTML = `<span class="text-xs font-black text-stone-800 mr-0.5">${foundCount}/${totalTarget}</span><span class="inline-flex items-center gap-0.5">${stars}</span>`;
+        };
+        renderTracker();
+
+        // Full-stage vibrant, interactive Storybook Sunny Park Scene
+        const scene = document.createElement("div");
+        scene.className =
+          "nl-pop relative w-full aspect-[16/9] min-h-[340px] sm:min-h-[430px] rounded-[1.5rem] border-4 border-amber-300 overflow-hidden shadow-xl bg-gradient-to-b from-sky-300 via-sky-200 to-emerald-200 select-none";
+        scene.innerHTML = `
+          <svg viewBox="0 0 800 450" preserveAspectRatio="xMidYMid slice" class="absolute inset-0 w-full h-full pointer-events-none" aria-label="Sunny park playground scene">
+            <defs>
+              <linearGradient id="parkSky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#38bdf8" />
+                <stop offset="65%" stop-color="#bae6fd" />
+                <stop offset="100%" stop-color="#fef9c3" />
+              </linearGradient>
+              <linearGradient id="parkGrass" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#4ade80" />
+                <stop offset="100%" stop-color="#15803d" />
+              </linearGradient>
+              <linearGradient id="parkSand" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#fef08a" />
+                <stop offset="100%" stop-color="#facc15" />
+              </linearGradient>
+            </defs>
+
+            <!-- Vibrant Sunny Sky -->
+            <rect width="800" height="265" fill="url(#parkSky)" />
+
+            <!-- Smiling Sun with Animated Rays -->
+            <g class="nl-float-slow">
+              <circle cx="705" cy="76" r="56" fill="#fef08a" opacity="0.38" />
+              <circle cx="705" cy="76" r="42" fill="#fde047" stroke="#facc15" stroke-width="4" />
+              <circle cx="691" cy="70" r="4" fill="#78350f" />
+              <circle cx="719" cy="70" r="4" fill="#78350f" />
+              <path d="M692,85 Q705,98 718,85" fill="none" stroke="#78350f" stroke-width="3.5" stroke-linecap="round" />
+            </g>
+
+            <!-- Drifting Puffy Clouds -->
+            <g class="nl-drift" fill="#ffffff" opacity="0.94">
+              <circle cx="240" cy="68" r="24" /><circle cx="270" cy="58" r="30" /><circle cx="302" cy="70" r="23" />
+              <rect x="240" y="66" width="64" height="26" rx="13" />
+            </g>
+            <g class="nl-drift-slow" fill="#ffffff" opacity="0.88">
+              <circle cx="485" cy="86" r="20" /><circle cx="512" cy="76" r="26" /><circle cx="540" cy="88" r="19" />
+              <rect x="485" y="84" width="56" height="22" rx="11" />
+            </g>
+
+            <!-- Rolling Hills & Lush Park Grass -->
+            <path d="M0,248 Q210,192 430,240 T800,224 L800,450 L0,450 Z" fill="#86efac" />
+            <path d="M0,276 Q260,232 510,272 T800,258 L800,450 L0,450 Z" fill="url(#parkGrass)" />
+            <!-- Winding Park Path -->
+            <path d="M300,450 Q355,365 415,326 T535,260 L578,260 Q482,344 422,385 T380,450 Z" fill="#fde68a" opacity="0.76" />
+
+            <!-- Big Leafy Park Tree (Left) -->
+            <g>
+              <rect x="92" y="196" width="42" height="156" rx="12" fill="#92400e" />
+              <path d="M113,252 L74,222 M113,238 L156,210" stroke="#92400e" stroke-width="12" stroke-linecap="round" />
+              <circle cx="64" cy="168" r="56" fill="#16a34a" />
+              <circle cx="164" cy="172" r="54" fill="#15803d" />
+              <circle cx="116" cy="116" r="64" fill="#22c55e" />
+              <circle cx="112" cy="172" r="52" fill="#4ade80" />
+              <circle cx="64" cy="174" r="7" fill="#ef4444" />
+              <circle cx="164" cy="184" r="7" fill="#ef4444" />
+            </g>
+
+            <!-- Big Colorful Playground (Center): Swing Set + Slide Tower -->
+            <g>
+              <line x1="278" y1="176" x2="398" y2="176" stroke="#0284c7" stroke-width="10" stroke-linecap="round" />
+              <line x1="282" y1="176" x2="254" y2="306" stroke="#0284c7" stroke-width="8" stroke-linecap="round" />
+              <line x1="282" y1="176" x2="302" y2="306" stroke="#0369a1" stroke-width="7" stroke-linecap="round" />
+              <line x1="394" y1="176" x2="374" y2="306" stroke="#0369a1" stroke-width="7" stroke-linecap="round" />
+              <line x1="394" y1="176" x2="420" y2="306" stroke="#0284c7" stroke-width="8" stroke-linecap="round" />
+              <line x1="322" y1="178" x2="322" y2="262" stroke="#475569" stroke-width="3" />
+              <line x1="354" y1="178" x2="354" y2="262" stroke="#475569" stroke-width="3" />
+              <rect x="312" y="260" width="52" height="11" rx="5" fill="#facc15" stroke="#ca8a04" stroke-width="2.5" />
+
+              <polygon points="448,186 488,154 528,186" fill="#ec4899" stroke="#be185d" stroke-width="3" />
+              <rect x="456" y="186" width="64" height="14" rx="4" fill="#f59e0b" />
+              <rect x="462" y="198" width="9" height="110" fill="#b45309" />
+              <rect x="505" y="198" width="9" height="110" fill="#b45309" />
+              <line x1="466" y1="224" x2="508" y2="224" stroke="#fef3c7" stroke-width="5" />
+              <line x1="466" y1="252" x2="508" y2="252" stroke="#fef3c7" stroke-width="5" />
+              <line x1="466" y1="280" x2="508" y2="280" stroke="#fef3c7" stroke-width="5" />
+              <path d="M514,194 Q572,204 606,276 L632,306 L602,306 Q568,250 514,216 Z" fill="#ef4444" stroke="#b91c1c" stroke-width="4" />
+            </g>
+
+            <!-- Cozy Wooden Sandbox (Bottom-Right Foreground) -->
+            <g>
+              <polygon points="518,348 738,348 762,418 494,418" fill="url(#parkSand)" stroke="#b45309" stroke-width="10" stroke-linejoin="round" />
+              <ellipse cx="628" cy="386" rx="96" ry="22" fill="#fef9c3" opacity="0.7" />
+              <polygon points="682,358 714,358 708,392 688,392" fill="#ec4899" stroke="#be185d" stroke-width="2.5" />
+              <path d="M685,358 Q698,342 711,358" fill="none" stroke="#9d174d" stroke-width="3" />
+              <rect x="546" y="366" width="38" height="24" rx="3" fill="#f59e0b" opacity="0.75" />
+              <polygon points="544,366 565,346 586,366" fill="#d97706" opacity="0.85" />
+            </g>
+
+            <!-- Park Bench & Colorful Flowers (Bottom-Left) -->
+            <g>
+              <rect x="156" y="354" width="120" height="16" rx="5" fill="#b45309" />
+              <rect x="156" y="376" width="120" height="12" rx="4" fill="#d97706" />
+              <rect x="170" y="386" width="10" height="30" fill="#78350f" />
+              <rect x="252" y="386" width="10" height="30" fill="#78350f" />
+              <circle cx="54" cy="388" r="9" fill="#fb7185" /><circle cx="54" cy="388" r="4" fill="#fde047" />
+              <circle cx="96" cy="410" r="9" fill="#c084fc" /><circle cx="96" cy="410" r="4" fill="#fde047" />
+              <circle cx="318" cy="404" r="9" fill="#38bdf8" /><circle cx="318" cy="404" r="4" fill="#fde047" />
+              <circle cx="446" cy="402" r="9" fill="#fb7185" /><circle cx="446" cy="402" r="4" fill="#fde047" />
+            </g>
+          </svg>
+        `;
+        scene.appendChild(cornerTracker);
+
+        // Playful interactive park Easter eggs (sun, swing, sandbox bucket)
+        const popBubbleAt = (leftPct, topPct, emoji) => {
+          const pop = document.createElement("span");
+          pop.className = "nl-pop pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 text-3xl z-30";
+          pop.style.left = leftPct;
+          pop.style.top = topPct;
+          pop.textContent = emoji;
+          scene.appendChild(pop);
+          setTimeout(() => pop.remove(), 900);
+        };
+
+        const easterEggs = [
+          { left: "88%", top: "17%", label: "Smiling sun", chime: 7, pop: "☀️✨" },
+          { left: "42%", top: "56%", label: "Playground swing", chime: 3, pop: "🎈" },
+          { left: "87%", top: "82%", label: "Sandbox bucket", chime: 5, pop: "🏰" },
+        ];
+        easterEggs.forEach((egg) => {
+          const zone = document.createElement("button");
+          zone.type = "button";
+          zone.setAttribute("aria-label", egg.label);
+          zone.className =
+            "absolute -translate-x-1/2 -translate-y-1/2 h-16 w-16 rounded-full bg-transparent hover:bg-white/15 active:scale-90 transition cursor-pointer z-10";
+          zone.style.left = egg.left;
+          zone.style.top = egg.top;
+          zone.addEventListener("click", () => {
+            if (wonHunt || token !== runToken) return;
+            playChime(egg.chime);
+            popBubbleAt(egg.left, egg.top, egg.pop);
+          });
+          scene.appendChild(zone);
+        });
+
+        // Five vibrant, easy-to-tap hiding spots nestled naturally around the park
+        const spots = [
+          { left: "14%", top: "30%", color: "text-amber-300", shadow: "drop-shadow-[0_4px_0_rgba(120,53,15,0.75)]", rot: "-8deg" },
+          { left: "34%", top: "15%", color: "text-rose-500", shadow: "drop-shadow-[0_4px_0_rgba(255,255,255,0.95)]", rot: "7deg" },
+          { left: "72%", top: "55%", color: "text-yellow-300", shadow: "drop-shadow-[0_4px_0_rgba(153,27,27,0.85)]", rot: "-10deg" },
+          { left: "77%", top: "84%", color: "text-purple-600", shadow: "drop-shadow-[0_4px_0_rgba(255,255,255,0.95)]", rot: "6deg" },
+          { left: "26%", top: "83%", color: "text-white", shadow: "drop-shadow-[0_4px_0_rgba(120,53,15,0.85)]", rot: "-5deg" },
+        ].slice(0, totalTarget);
+
+        spots.forEach((sp, idx) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.setAttribute("aria-label", `Hidden letter ${s.letter}`);
+          btn.className = `nl-bounce-soft absolute z-20 -translate-x-1/2 -translate-y-1/2 flex h-16 w-16 sm:h-20 sm:w-20 items-center justify-center rounded-full bg-white/25 hover:bg-white/45 hover:scale-125 active:scale-90 transition cursor-pointer`;
+          btn.style.left = sp.left;
+          btn.style.top = sp.top;
+          btn.style.animationDelay = `${idx * 0.28}s`;
+          btn.style.fontFamily = "'Century Gothic', 'Futura', 'Avenir Next', system-ui, sans-serif";
+          btn.innerHTML = `<span class="text-5xl sm:text-6xl font-black leading-none ${sp.color} ${sp.shadow}" style="transform:rotate(${sp.rot})">${s.letter}</span>`;
+
+          let found = false;
+          btn.addEventListener("click", async () => {
+            if (found || wonHunt || token !== runToken) return;
+            found = true;
+            foundCount++;
+            playChime(foundCount + 1);
+            launchConfetti(18);
+            popBubbleAt(sp.left, `calc(${sp.top} - 9%)`, "⭐");
+            btn.className =
+              "nl-pop absolute z-20 -translate-x-1/2 -translate-y-1/2 flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-full border-4 border-white bg-gradient-to-br from-emerald-400 to-emerald-600 text-white shadow-xl pointer-events-none";
+            btn.innerHTML = '<span class="text-2xl sm:text-3xl font-black">⭐</span>';
+            renderTracker();
+
+            if (foundCount >= totalTarget) {
+              wonHunt = true;
+              hintEl.textContent = `Awesome! You found all ${totalTarget} big ${s.letter}'s!`;
+              playCelebrationFanfare();
+              launchConfetti(55);
+              const hToken = ++runToken;
+              clearStepActions();
+              stopAllAudio();
+              const okWin = await speak(s.winSay, "celebrate", hToken, true);
+              if (!okWin) return;
+              if (playing && (await wait(700, hToken))) {
+                index++;
+                runStep(index, true);
+              }
+            } else {
+              const leftCount = totalTarget - foundCount;
+              hintEl.textContent = `Yay! ${leftCount} more big ${s.letter}${leftCount === 1 ? "" : "'s"} hiding in the park!`;
+            }
+          });
+          scene.appendChild(btn);
+        });
+
+        objEl.className = "w-full flex flex-col items-center";
+        objEl.appendChild(scene);
+
+        // Hear-again button in action bar
+        if (actionsEl) {
+          actionsEl.innerHTML = "";
+          const hearBtn = document.createElement("button");
+          hearBtn.type = "button";
+          hearBtn.className =
+            "nl-pop inline-flex items-center gap-1.5 rounded-2xl border-2 border-b-4 border-amber-300 bg-amber-50 px-5 py-2 text-sm font-black text-amber-900 shadow-sm hover:bg-amber-100 hover:scale-105 active:scale-95 transition cursor-pointer";
+          hearBtn.innerHTML = "<span>🔊</span><span>Hear instructions again</span>";
+          hearBtn.addEventListener("click", () => {
+            if (token !== runToken || wonHunt) return;
+            stopAllAudio();
+            speak(s.say, "teacher", token, false);
+          });
+          actionsEl.appendChild(hearBtn);
+          actionsEl.classList.remove("hidden");
+          actionsEl.classList.add("flex");
+        }
+
+        await speak(s.say, "teacher", token, false);
         return;
       }
 
@@ -798,9 +2211,17 @@ const initialEmojis =
               stopAllAudio();
               const okWin = await speak(s.winSay, "celebrate", qToken, true);
               if (!okWin) return;
-              if (playing && (await wait(800, qToken))) {
-                index++;
-                runStep(index, true);
+              if (playing) {
+                const proceed = await waitForStudentContinue({
+                  token: qToken,
+                  continueLabel: "Keep Going! →",
+                  replayText: s.winSay,
+                  replayStyle: "celebrate",
+                });
+                if (proceed && playing) {
+                  index++;
+                  runStep(index, true);
+                }
               }
             } else {
               btn.classList.add("nl-wobble");
@@ -808,7 +2229,8 @@ const initialEmojis =
               playTone(310, 0.22, 0, "sine", 0.12);
               const qToken = ++runToken;
               stopAllAudio();
-              speak(`Ooh, good try! Let's look for ${s.correct}!`, "teacher", qToken, false);
+              const spokenTarget = /^[a-z]$/.test(String(s.correct)) ? `little ${String(s.correct).toUpperCase()}` : String(s.correct);
+              speak(`Ooh, good try! Let's look for ${spokenTarget}!`, "teacher", qToken, false);
             }
           });
           quizEl.appendChild(btn);
@@ -822,13 +2244,214 @@ const initialEmojis =
         numEl.textContent = s.badge;
         wordEl.textContent = s.word;
         hintEl.textContent = s.hint;
-        earnStar(1);
-        earnStar(2);
-        earnStar(3);
-        objEl.innerHTML =
-          '<div class="flex flex-col items-center gap-2"><div class="text-5xl">🏆 ⭐⭐⭐</div><p class="text-base font-extrabold text-emerald-800">Lesson Complete! MashaAllah!</p></div>';
-        playCelebrationFanfare();
-        launchConfetti(55);
+
+        const emptyStarSvg = `
+          <svg viewBox="0 0 80 80" class="w-16 h-16 sm:w-20 sm:h-20 opacity-40" aria-hidden="true">
+            <path d="M40 7 L49.6 26.5 L71.2 29.6 L55.6 44.8 L59.3 66.3 L40 56.1 L20.7 66.3 L24.4 44.8 L8.8 29.6 L30.4 26.5 Z"
+              fill="#e7e5e4" stroke="#d6d3d1" stroke-width="3" stroke-linejoin="round" />
+          </svg>
+        `;
+        const goldStarSvg = (id) => `
+          <svg viewBox="0 0 80 80" class="w-16 h-16 sm:w-20 sm:h-20" aria-hidden="true">
+            <defs>
+              <linearGradient id="nlGold${id}" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#fef9c3" />
+                <stop offset="38%" stop-color="#fde047" />
+                <stop offset="78%" stop-color="#f59e0b" />
+                <stop offset="100%" stop-color="#d97706" />
+              </linearGradient>
+            </defs>
+            <path d="M40 7 L49.6 26.5 L71.2 29.6 L55.6 44.8 L59.3 66.3 L40 56.1 L20.7 66.3 L24.4 44.8 L8.8 29.6 L30.4 26.5 Z"
+              fill="url(#nlGold${id})" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round" />
+            <path d="M40 15 L45.5 27.5 L57 29.5 L47 36 L43 26 Z" fill="#ffffff" opacity="0.48" />
+          </svg>
+        `;
+
+        objEl.className = "w-full flex flex-col items-center";
+        objEl.innerHTML = `
+          <div id="nl-finale-stage" class="relative w-full max-w-xl flex flex-col items-center justify-center gap-4 py-6 overflow-visible">
+            <canvas id="nl-finale-fx" class="pointer-events-none absolute inset-0 w-full h-full"></canvas>
+            <span class="nl-pop relative z-10 text-6xl sm:text-7xl drop-shadow-sm">🏆</span>
+            <div id="nl-finale-stars" class="relative z-10 flex items-center justify-center gap-5 sm:gap-8 min-h-[5.5rem]">
+              <div id="nl-fstar-1" class="relative flex items-center justify-center">${emptyStarSvg}</div>
+              <div id="nl-fstar-2" class="relative flex items-center justify-center -mt-3">${emptyStarSvg}</div>
+              <div id="nl-fstar-3" class="relative flex items-center justify-center">${emptyStarSvg}</div>
+            </div>
+            <p class="nl-pop relative z-10 text-xl sm:text-2xl font-black bg-gradient-to-r from-emerald-700 via-teal-600 to-amber-500 bg-clip-text text-transparent">
+              MashaAllah! Lesson Complete!
+            </p>
+            <div id="nl-finale-complete-wrap" class="relative z-10 pt-1"></div>
+          </div>
+        `;
+
+        const completeWrap = document.getElementById("nl-finale-complete-wrap");
+        const renderCompleteCta = () => {
+          if (!completeWrap) return;
+          if (isAlreadyCompleted) {
+            completeWrap.innerHTML = returnDayUrl
+              ? `<a href="${returnDayUrl}" class="nl-pop inline-flex items-center gap-2 rounded-2xl border-2 border-b-4 border-emerald-700 bg-gradient-to-r from-emerald-500 to-teal-500 px-6 py-3 text-base font-black text-white shadow-md hover:from-emerald-400 hover:to-teal-400 hover:scale-105 active:scale-95 transition">✅ Completed ★★★ · Back to Day →</a>`
+              : `<span class="nl-pop inline-flex items-center gap-2 rounded-2xl bg-emerald-100 border-2 border-emerald-300 px-5 py-2.5 text-sm font-black text-emerald-900">✅ Lesson Completed ★★★</span>`;
+          } else {
+            const form = document.createElement("form");
+            form.method = "POST";
+            form.className = "inline-block";
+            form.innerHTML = `
+              <input type="hidden" name="intent" value="set_status" />
+              <input type="hidden" name="status" value="completed" />
+              <input type="hidden" name="redirect_to" value="${returnDayUrl}" />
+              <button
+                type="submit"
+                class="nl-pop inline-flex items-center gap-2 rounded-2xl border-2 border-b-4 border-emerald-700 bg-gradient-to-r from-emerald-500 to-teal-500 px-7 py-3 text-base sm:text-lg font-black text-white shadow-lg hover:from-emerald-400 hover:to-teal-400 hover:scale-105 active:scale-95 transition cursor-pointer"
+              >
+                <span>✅</span><span>Mark Lesson Complete</span><span class="text-amber-200">★★★</span>
+              </button>
+            `;
+            completeWrap.innerHTML = "";
+            completeWrap.appendChild(form);
+          }
+        };
+
+        // Silky 60fps canvas particle engine for smooth, vibrant exploding star rings
+        const stageBox = document.getElementById("nl-finale-stage");
+        const fxCanvas = document.getElementById("nl-finale-fx");
+        const fxCtx = fxCanvas ? fxCanvas.getContext("2d") : null;
+        const particles = [];
+        const rings = [];
+        let fxRaf = 0;
+
+        const resizeFx = () => {
+          if (!stageBox || !fxCanvas) return;
+          const r = stageBox.getBoundingClientRect();
+          const ratio = Math.min(window.devicePixelRatio || 1, 2);
+          fxCanvas.width = Math.max(1, Math.round(r.width * ratio));
+          fxCanvas.height = Math.max(1, Math.round(r.height * ratio));
+          if (fxCtx) fxCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        };
+        resizeFx();
+
+        const drawMiniStar = (c, x, y, outerR, rot, color, alpha) => {
+          c.save();
+          c.globalAlpha = Math.max(0, alpha);
+          c.translate(x, y);
+          c.rotate(rot);
+          c.fillStyle = color;
+          c.beginPath();
+          const innerR = outerR * 0.46;
+          for (let p = 0; p < 10; p++) {
+            const rad = p % 2 === 0 ? outerR : innerR;
+            const a = (Math.PI * p) / 5 - Math.PI / 2;
+            const px = Math.cos(a) * rad;
+            const py = Math.sin(a) * rad;
+            if (p === 0) c.moveTo(px, py);
+            else c.lineTo(px, py);
+          }
+          c.closePath();
+          c.fill();
+          c.restore();
+        };
+
+        const spawnSmoothBurst = (cx, cy, count = 24) => {
+          const colors = ["#fbbf24", "#fde047", "#f59e0b", "#34d399", "#38bdf8", "#f472b6"];
+          rings.push({ x: cx, y: cy, r: 10, maxR: 86, life: 1 });
+          for (let k = 0; k < count; k++) {
+            const angle = (Math.PI * 2 * k) / count + (Math.random() - 0.5) * 0.25;
+            const speed = 2.1 + Math.random() * 3.8;
+            particles.push({
+              x: cx,
+              y: cy,
+              vx: Math.cos(angle) * speed,
+              vy: Math.sin(angle) * speed - 1.2,
+              size: 4.5 + Math.random() * 5.5,
+              rot: Math.random() * Math.PI * 2,
+              vrot: (Math.random() - 0.5) * 0.16,
+              color: colors[k % colors.length],
+              life: 1,
+              decay: 0.014 + Math.random() * 0.008,
+              isStar: k % 3 !== 0,
+            });
+          }
+          if (!fxRaf) tickFx();
+        };
+
+        const tickFx = () => {
+          if (!fxCtx || !fxCanvas || !stageBox || token !== runToken) {
+            fxRaf = 0;
+            return;
+          }
+          const r = stageBox.getBoundingClientRect();
+          fxCtx.clearRect(0, 0, r.width, r.height);
+
+          for (let i = rings.length - 1; i >= 0; i--) {
+            const rg = rings[i];
+            rg.r += (rg.maxR - rg.r) * 0.12;
+            rg.life -= 0.028;
+            if (rg.life <= 0) {
+              rings.splice(i, 1);
+              continue;
+            }
+            fxCtx.save();
+            fxCtx.globalAlpha = rg.life * 0.65;
+            fxCtx.strokeStyle = "#fbbf24";
+            fxCtx.lineWidth = 3 * rg.life;
+            fxCtx.beginPath();
+            fxCtx.arc(rg.x, rg.y, rg.r, 0, Math.PI * 2);
+            fxCtx.stroke();
+            fxCtx.restore();
+          }
+
+          for (let i = particles.length - 1; i >= 0; i--) {
+            const pt = particles[i];
+            pt.x += pt.vx;
+            pt.y += pt.vy;
+            pt.vx *= 0.965;
+            pt.vy = pt.vy * 0.965 + 0.065;
+            pt.rot += pt.vrot;
+            pt.life -= pt.decay;
+            if (pt.life <= 0) {
+              particles.splice(i, 1);
+              continue;
+            }
+            if (pt.isStar) {
+              drawMiniStar(fxCtx, pt.x, pt.y, pt.size * (0.65 + pt.life * 0.45), pt.rot, pt.color, pt.life);
+            } else {
+              fxCtx.save();
+              fxCtx.globalAlpha = pt.life;
+              fxCtx.fillStyle = pt.color;
+              fxCtx.beginPath();
+              fxCtx.arc(pt.x, pt.y, pt.size * 0.48, 0, Math.PI * 2);
+              fxCtx.fill();
+              fxCtx.restore();
+            }
+          }
+
+          if (particles.length > 0 || rings.length > 0) {
+            fxRaf = requestAnimationFrame(tickFx);
+          } else {
+            fxRaf = 0;
+          }
+        };
+
+        // Sequential smooth 1 -> 2 -> 3 glossy golden stars with silky 60fps burst rings
+        [1, 2, 3].forEach((starNum, idx) => {
+          setTimeout(() => {
+            if (token !== runToken) return;
+            earnStar(starNum);
+            playChime(idx * 2 + 2);
+            const slot = document.getElementById(`nl-fstar-${starNum}`);
+            if (slot && stageBox) {
+              slot.innerHTML = `<span class="nl-star-land">${goldStarSvg(starNum)}</span>`;
+              const sr = stageBox.getBoundingClientRect();
+              const er = slot.getBoundingClientRect();
+              spawnSmoothBurst(er.left - sr.left + er.width / 2, er.top - sr.top + er.height / 2, starNum === 3 ? 32 : 22);
+            }
+            if (starNum === 3) {
+              playCelebrationFanfare();
+              launchConfetti(28);
+              renderCompleteCta();
+            }
+          }, 220 + idx * 560);
+        });
+
         await speak(s.say, "celebrate", token, true);
         pause();
         stepEl.textContent = "Lesson complete! 🎉";
@@ -839,6 +2462,7 @@ const initialEmojis =
     function pause() {
       playing = false;
       runToken++;
+      clearStepActions();
       stopAllAudio();
       playIcon.textContent = "▶";
       playLabel.textContent = index >= 0 && index < steps.length - 1 ? "Resume" : "Start Lesson";
@@ -853,19 +2477,20 @@ const initialEmojis =
     }
 
     playBtn.addEventListener("click", () => (playing ? pause() : play()));
+    if (stageStartBtn) stageStartBtn.addEventListener("click", () => play());
     prevBtn.addEventListener("click", () => {
-      playing = false;
-      playIcon.textContent = "▶";
-      playLabel.textContent = "Resume";
+      playing = true;
+      playIcon.textContent = "❚❚";
+      playLabel.textContent = "Pause";
       index = Math.max(0, index - 1);
-      runStep(index, false);
+      runStep(index, true);
     });
     nextBtn.addEventListener("click", () => {
-      playing = false;
-      playIcon.textContent = "▶";
-      playLabel.textContent = "Resume";
+      playing = true;
+      playIcon.textContent = "❚❚";
+      playLabel.textContent = "Pause";
       index = Math.min(steps.length - 1, index + 1);
-      runStep(index, false);
+      runStep(index, true);
     });
     muteBtn.addEventListener("click", () => {
       muted = !muted;

@@ -32,12 +32,15 @@ function loadEnvFile(filePath) {
 
 loadEnvFile(path.join(ROOT, ".env"));
 
+const GOOGLE_TTS_API_KEY = (process.env.GOOGLE_TTS_API_KEY || "").trim();
+const GOOGLE_TTS_VOICE = (process.env.GOOGLE_TTS_VOICE || "en-US-Chirp3-HD-Laomedeia").trim();
 const OPENAI_API_KEY = (process.env.OPENAI_API_KEY || "").trim();
 const ELEVENLABS_API_KEY = (process.env.ELEVENLABS_API_KEY || "").trim();
 const ELEVENLABS_VOICE_ID = (process.env.ELEVENLABS_VOICE_ID || "EXAVITQu4vr4xnSDxMaL").trim();
+const FORCE = process.argv.includes("--force");
 
-if (!OPENAI_API_KEY && !ELEVENLABS_API_KEY) {
-  console.error("Set OPENAI_API_KEY or ELEVENLABS_API_KEY in .env first.");
+if (!GOOGLE_TTS_API_KEY && !OPENAI_API_KEY && !ELEVENLABS_API_KEY) {
+  console.error("Set GOOGLE_TTS_API_KEY, OPENAI_API_KEY, or ELEVENLABS_API_KEY in .env first.");
   process.exit(1);
 }
 
@@ -89,6 +92,58 @@ const CLIPS = [
 ];
 
 async function synthesize(style, text) {
+  if (GOOGLE_TTS_API_KEY) {
+    const geminiVoice = !GOOGLE_TTS_VOICE.includes("-") ? GOOGLE_TTS_VOICE : "Aoede";
+    const stylePrompt =
+      style === "celebrate"
+        ? "Speak like a genuinely delighted, warm, bubbly kindergarten teacher cheering proudly for a young child. Sound truly human, smiling, happy, and natural—never rushed or robotic."
+        : style === "count"
+          ? "Speak like a warm, happy, gentle kindergarten teacher counting clearly and playfully with a 4-year-old at a relaxed, natural human pace."
+          : "Speak like a warm, genuinely happy, bubbly kindergarten teacher who is excited to be teaching her young student again. Smile as you talk, sound completely human and conversational, encouraging, and unhurried—never robotic or rushed.";
+
+    let res = await fetch("https://texttospeech.googleapis.com/v1/text:synthesize", {
+      method: "POST",
+      headers: {
+        "X-Goog-Api-Key": GOOGLE_TTS_API_KEY,
+        "Content-Type": "application/json; charset=utf-8",
+      },
+      body: JSON.stringify({
+        input: { text, prompt: stylePrompt },
+        voice: {
+          languageCode: "en-US",
+          name: geminiVoice,
+          modelName: "gemini-2.5-flash-tts",
+        },
+        audioConfig: { audioEncoding: "MP3" },
+      }),
+    });
+
+    if (!res.ok) {
+      const chirpVoice = GOOGLE_TTS_VOICE.includes("-") ? GOOGLE_TTS_VOICE : "en-US-Chirp3-HD-Aoede";
+      const languageCode = chirpVoice.split("-").slice(0, 2).join("-") || "en-US";
+      res = await fetch("https://texttospeech.googleapis.com/v1/text:synthesize", {
+        method: "POST",
+        headers: {
+          "X-Goog-Api-Key": GOOGLE_TTS_API_KEY,
+          "Content-Type": "application/json; charset=utf-8",
+        },
+        body: JSON.stringify({
+          input: { text },
+          voice: { languageCode, name: chirpVoice },
+          audioConfig: {
+            audioEncoding: "MP3",
+            speakingRate: style === "count" ? 0.88 : 0.94,
+          },
+        }),
+      });
+    }
+
+    if (!res.ok) throw new Error(`Google Cloud TTS HTTP ${res.status}: ${await res.text()}`);
+    const data = await res.json();
+    if (!data.audioContent) throw new Error("Google Cloud TTS returned empty audioContent.");
+    return Buffer.from(data.audioContent, "base64");
+  }
+
   if (OPENAI_API_KEY) {
     const extra =
       style === "celebrate"
@@ -139,7 +194,7 @@ let skipped = 0;
 for (const clip of CLIPS) {
   const hash = hashClip(clip.style, clip.text);
   const outPath = path.join(OUT_DIR, `${hash}.mp3`);
-  if (fs.existsSync(outPath)) {
+  if (!FORCE && fs.existsSync(outPath)) {
     skipped++;
     continue;
   }
